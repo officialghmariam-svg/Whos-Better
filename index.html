@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b1640">
+<title>مين الأشطر؟ — لعبة العيلة</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<style>
+:root{--bg1:#0b1640;--bg2:#1b2a6b;--gold:#ffc83d;--gold2:#ff9f1c;--card:#16245c;--txt:#fff;--muted:#a9b4e0;--red:#ff4d5e;--green:#2ecc71;--a:#36c5ff;--b:#ff6bd6}
+html{background:#0b1640}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100%;background:radial-gradient(circle at 50% 0,var(--bg2),var(--bg1) 70%) fixed;color:var(--txt);font-family:Cairo,system-ui,Tahoma,sans-serif}
+#app{max-width:560px;margin:0 auto;padding:14px 14px calc(30px + env(safe-area-inset-bottom))}
+h1{font-size:34px;font-weight:900;text-align:center;margin:18px 0 4px;color:var(--gold);text-shadow:0 3px 0 #a15c00}
+.sub{text-align:center;color:var(--muted);margin:0 0 20px}
+.btn{display:block;width:100%;border:0;border-radius:16px;padding:15px 12px;font:inherit;font-size:19px;font-weight:700;color:#1a1200;background:linear-gradient(180deg,var(--gold),var(--gold2));box-shadow:0 4px 0 #a15c00;margin:10px 0;cursor:pointer}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 #a15c00}
+.btn.sec{background:#2a3a85;color:#fff;box-shadow:0 4px 0 #111a45}
+.btn.red{background:linear-gradient(180deg,#ff6b78,#e0283b);color:#fff;box-shadow:0 4px 0 #8a0f1b}
+.btn.ta{background:linear-gradient(180deg,#6fd8ff,#1f9fd6);color:#04263a;box-shadow:0 4px 0 #0b5a7c}
+.btn.tb{background:linear-gradient(180deg,#ff9be6,#d93fb0);color:#3a0530;box-shadow:0 4px 0 #7c1063}
+.btn:disabled{opacity:.4;pointer-events:none}
+.row{display:flex;gap:10px}.row>*{flex:1}
+.card{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:18px;padding:14px;margin:12px 0}
+label{display:block;color:var(--muted);font-size:14px;margin:8px 0 4px}
+input,select{width:100%;font:inherit;font-size:18px;padding:12px;border-radius:12px;border:1px solid #3a4a9a;background:#0e1a4d;color:#fff}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid #3a4a9a;background:#0e1a4d;color:#cfd6ff;border-radius:999px;padding:7px 12px;font:inherit;font-size:15px;cursor:pointer}
+.chip.on{background:var(--gold);color:#1a1200;border-color:var(--gold);font-weight:700}
+.code{font-size:44px;font-weight:900;letter-spacing:8px;text-align:center;color:var(--gold);direction:ltr}
+.qr{display:flex;justify-content:center;margin:8px 0}.qr svg{background:#fff;border-radius:12px;padding:6px;width:180px;height:180px}
+.muted{color:var(--muted);font-size:14px}
+.center{text-align:center}
+.scores{display:flex;gap:8px;align-items:stretch;margin-bottom:10px}
+.team{flex:1;border-radius:14px;padding:8px;text-align:center;background:#0e1a4d;border:2px solid transparent}
+.team .n{font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.team .s{font-size:30px;font-weight:900;line-height:1.1}
+.team.a .s{color:var(--a)}.team.b .s{color:var(--b)}
+.team.a.ctl{border-color:var(--a);box-shadow:0 0 14px var(--a)}.team.b.ctl{border-color:var(--b);box-shadow:0 0 14px var(--b)}
+.mid{display:flex;flex-direction:column;justify-content:center;align-items:center;min-width:86px}
+.badge{background:var(--red);color:#fff;border-radius:999px;padding:2px 10px;font-weight:900;font-size:14px}
+.q{background:linear-gradient(180deg,#22348a,#16245c);border:2px solid var(--gold);border-radius:18px;padding:14px;text-align:center;font-size:22px;font-weight:900;line-height:1.5}
+.q .cat{display:block;font-size:13px;color:var(--gold);font-weight:700}
+.bank{text-align:center;margin:8px 0;font-weight:700}.bank b{font-size:26px;color:var(--gold)}
+.board{display:grid;gap:7px;margin:10px 0}
+.slot{display:flex;align-items:center;gap:10px;border-radius:12px;padding:10px 12px;min-height:52px;background:linear-gradient(180deg,#2b47c2,#1a2d86);border:2px solid #4964e0;font-size:19px;font-weight:700;cursor:pointer;user-select:none}
+.slot .num{width:30px;height:30px;border-radius:50%;background:#0b1640;display:flex;align-items:center;justify-content:center;font-size:15px;flex:none}
+.slot .t{flex:1}.slot .p{font-weight:900;font-size:20px;min-width:34px;text-align:center}
+.slot.hid .t{opacity:.45}.slot.hid .p{opacity:.45}
+.slot.rev{background:linear-gradient(180deg,#ffe082,#ffb300);color:#2a1a00;border-color:#fff3c4;animation:flip .45s}
+.slot.rev .num{background:#2a1a00;color:var(--gold)}
+.slot.ph .t{text-align:center;font-size:24px;opacity:.5}
+@keyframes flip{0%{transform:rotateX(90deg)}100%{transform:rotateX(0)}}
+.strikes{display:flex;justify-content:center;gap:8px;min-height:40px;margin:6px 0}
+.x{width:40px;height:40px;border-radius:10px;background:#3a1020;color:#5c2030;font-size:28px;font-weight:900;display:flex;align-items:center;justify-content:center;border:2px solid #5c2030}
+.x.on{background:var(--red);color:#fff;border-color:#fff}
+.status{text-align:center;font-size:18px;font-weight:700;margin:10px 0;line-height:1.5}
+.big-x{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:50}
+.big-x span{font-size:min(200px,28vw);font-weight:900;color:var(--red);text-shadow:0 0 30px #000;animation:pop .9s forwards}
+@keyframes pop{0%{transform:scale(.3);opacity:0}25%{transform:scale(1.1);opacity:1}80%{opacity:1}100%{transform:scale(1);opacity:0}}
+.buzz{display:block;width:240px;height:240px;margin:16px auto;border-radius:50%;border:8px solid #fff3;font:inherit;font-size:40px;font-weight:900;color:#fff;background:radial-gradient(circle at 40% 35%,#ff7a85,#d0182c 70%);box-shadow:0 10px 0 #7a0a16,0 0 40px #ff4d5e88;cursor:pointer}
+.buzz:active{transform:translateY(8px);box-shadow:0 2px 0 #7a0a16}
+.buzz:disabled{background:radial-gradient(circle at 40% 35%,#666,#333 70%);box-shadow:0 10px 0 #222;color:#aaa}
+.plist{display:flex;gap:10px}.plist>div{flex:1}.plist h4{margin:0 0 6px;font-size:15px}
+.pill{display:inline-block;background:#0e1a4d;border-radius:999px;padding:3px 10px;margin:3px 2px;font-size:14px}
+.topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.link{background:none;border:0;color:var(--muted);font:inherit;font-size:14px;text-decoration:underline;cursor:pointer}
+.win{font-size:30px;font-weight:900;text-align:center;color:var(--gold);margin:20px 0 10px}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#888;margin-inline-end:6px}.dot.ok{background:var(--green)}
+ol.how{padding-inline-start:20px;color:#dfe4ff;line-height:1.8;margin:6px 0}
+.conf{position:fixed;top:-20px;width:10px;height:16px;z-index:60;animation:fall linear forwards;pointer-events:none}
+@keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="fx"></div>
+<script>
+"use strict";
+/* ================= بنك الأسئلة =================
+   كل سطر: السؤال|جواب:نقاط|جواب:نقاط ...
+   بتقدري تضيفي أسئلة بنفس الشكل بأي تصنيف. */
+const RAW = {
+"أكل وطبخ|🍲":`اذكر أكلة بتنطبخ يوم الجمعة|منسف:40|مقلوبة:25|مسخن:12|كبسة:10|ملوخية:8|محاشي:5
+اذكر شي بتحطه ع الفطور|حمص:30|فلافل:25|بيض:18|لبنة:12|زيت وزعتر:10|جبنة:5
+اذكر فاكهة بتنباع بالصيف|بطيخ:40|عنب:20|مشمش:15|خوخ:12|تين:8|شمام:5
+اذكر شي بتحطه بالسلطة|بندورة:35|خيار:30|خس:15|بصل:10|ليمون:6|بقدونس:4
+اذكر حلوى عربية مشهورة|كنافة:45|بقلاوة:20|هريسة:12|قطايف:10|معمول:8|عوامة:5
+اذكر شي بتشربه بالشتا|شاي:35|سحلب:25|قهوة:18|نسكافيه:10|يانسون:7|شوربة:5
+اذكر أكلة سريعة|شاورما:35|برغر:25|بيتزا:20|فلافل:10|بطاطا:6|ناجتس:4
+اذكر شي بتلاقيه بأي مطبخ|ثلاجة:30|غاز:25|صحون:15|سكاكين:12|طناجر:10|ميكروويف:8
+اذكر بهار أو تابل|ملح:30|فلفل أسود:25|كمون:15|كركم:12|بهارات مشكلة:10|قرفة:8
+اذكر شي بنعمله من الحليب|لبن:30|جبنة:25|لبنة:20|زبدة:12|بوظة:8|رز بحليب:5
+اذكر خضرة بتنحشى|كوسا:40|باذنجان:20|ورق عنب:18|فلفل:10|ملفوف:8|بندورة:4
+اذكر مشروب بارد|عصير:30|ليموناضة:22|كولا:20|مي:15|آيس كوفي:8|تمر هندي:5`,
+"البيت والعيلة|🏠":`اذكر شي الأم بتقوله دايماً|كل منيح:25|نام بكير:20|رتب غرفتك:20|البس جاكيت:15|ادرس:12|وين رايح:8
+اذكر غرفة بالبيت|مطبخ:30|صالون:25|غرفة نوم:20|حمام:12|غرفة ضيوف:8|برندة:5
+اذكر شي بتلاقيه بغرفة النوم|تخت:40|خزانة:25|مخدة:15|تسريحة:10|ستارة:6|لمبة:4
+اذكر شغلة بيت ما حدا بحبها|جلي:35|كوي:22|مسح:18|كنس:12|ترتيب:8|غسيل:5
+اذكر شي بنعمله بزيارة الجدة|ناكل:35|نحكي:25|نشرب شاي:15|نصور:10|ناخذ مصاري:10|ننام:5
+اذكر سبب للخناقة بين الإخوة|الريموت:30|الموبايل:25|الحمام:15|الأكل:12|الغرفة:10|السيارة:8
+اذكر شي بتقعد عليه|كنباية:40|كرسي:30|أرض:12|تخت:10|مخدة:5|طاولة:3
+اذكر جهاز كهربائي بالبيت|تلفزيون:30|غسالة:25|ثلاجة:20|مكيف:10|مكنسة:8|خلاط:7
+اذكر شي بتعمله أول ما توصل البيت|بشلح الجزمة:30|باكل:25|بغيّر أواعيّ:15|بنام:12|بسلّم:10|بفتح الموبايل:8
+اذكر لقب بننادي فيه الجد|سيدو:40|جدو:30|حجي:15|أبو فلان:10|بابا الكبير:5
+اذكر شي بتخبيه الأم عن الأولاد|شوكولاتة:35|مصاري:25|هدايا:15|بسكوت:12|الريموت:8|الموبايل:5
+اذكر شي بنعمله بالسهرة العيلية|نحكي:30|نلعب:25|نحضر تلفزيون:20|ناكل بزر:15|نشرب شاي:10`,
+"المدرسة والجامعة|🎓":`اذكر مادة مدرسية|رياضيات:30|عربي:22|إنجليزي:18|علوم:15|تاريخ:8|رياضة:7
+اذكر شي بتلاقيه بالشنطة المدرسية|دفتر:30|قلم:25|كتاب:20|مقلمة:12|ساندويشة:8|مي:5
+اذكر عذر لما ما تعمل الواجب|نسيت:35|كنت مريض:25|ما فهمت:15|الكهربا قطعت:10|نسيت الدفتر:10|أخوي شققه:5
+اذكر شي بتعمله بالفرصة|أكل:40|لعب:25|حكي:15|حمام:10|مراجعة:6|مقصف:4
+اذكر شي بخوّف الطالب|الامتحان:40|المدير:20|العلامات:15|الأستاذ:12|الواجب:8|الأهل:5
+اذكر تخصص جامعي|طب:30|هندسة:25|صيدلة:15|محاسبة:12|حاسوب:10|محاماة:8
+اذكر شي بتلاقيه بالصف|لوح:35|طاولة:25|كرسي:15|شباك:10|ساعة:8|سلة زبالة:7
+اذكر شي بعمله الطالب ليلة الامتحان|بدرس:35|بسهر:25|بشرب قهوة:15|بتوتر:12|بنام:8|بدعي:5
+اذكر أداة هندسية|مسطرة:40|فرجار:25|منقلة:18|مثلث:12|آلة حاسبة:5
+اذكر شي بتسمعه من الأستاذ|اسكتوا:35|افتحوا الكتاب:20|مين ما حل الواجب:15|اطلع ع اللوح:15|امتحان بكرة:10|ممنوع الحكي:5
+اذكر شي بصير بآخر يوم مدرسة|حفلة:30|صور:25|نتايج:20|بكا:12|عطلة:8|هدايا:5
+اذكر لغة بتنحكى بالعالم|إنجليزي:35|عربي:20|فرنسي:15|إسباني:12|تركي:10|ألماني:8`,
+"الشغل والوظايف|💼":`اذكر وظيفة إلها زي رسمي|شرطي:30|طبيب:25|طيار:15|ممرض:12|عسكري:10|شيف:8
+اذكر شي بتلاقيه بالمكتب|كمبيوتر:35|كرسي:20|ورق:15|طابعة:12|قلم:10|قهوة:8
+اذكر وظيفة بتشتغل بالليل|حارس:30|ممرض:25|طبيب:15|سواق تكسي:12|خباز:10|شرطي:8
+اذكر سبب لتتأخر عن الشغل|أزمة سير:40|نمت:25|المنبه:12|السيارة خربت:10|الولاد:8|مطر:5
+اذكر شي بتعمله بأول راتب|هدية للأهل:30|بتسوق:25|بعزم صحابي:15|بوفّر:15|بسافر:10|بسد ديون:5
+اذكر وظيفة بدها شجاعة|إطفائي:35|شرطي:25|عسكري:15|طيار:10|طبيب:8|صحفي:7
+اذكر شي بسأله المدير بالمقابلة|عرّفني عن حالك:35|خبرتك:25|ليش بدك تشتغل عنا:15|الراتب المتوقع:12|نقاط ضعفك:8|وين بتشوف حالك:5
+اذكر وظيفة بتتعامل مع أطفال|معلم:40|طبيب أطفال:25|مربية:15|ممرض:10|مهرج:6|سواق باص:4
+اذكر أداة بستخدمها النجار|منشار:35|شاكوش:30|مسامير:15|متر:10|دريل:6|مفك:4
+اذكر شي بحبه الموظف|الراتب:40|العطلة:25|آخر الدوام:15|الترقية:10|القهوة:6|الخميس:4
+اذكر وظيفة بتستخدم الكمبيوتر كتير|مبرمج:40|محاسب:20|مصمم:15|سكرتير:12|مهندس:8|صحفي:5
+اذكر شي بلبسه الطبيب|روب أبيض:40|سماعة:25|كمامة:15|كفوف:12|نظارة:5|بادج:3`,
+"السفر والأماكن|🌍":`اذكر دولة عربية بتحب تزورها|مصر:25|الإمارات:22|السعودية:18|لبنان:15|المغرب:12|تونس:8
+اذكر شي بتحطه بشنطة السفر|أواعي:40|شاحن:15|فرشاة سنان:15|جواز السفر:12|عطر:10|أحذية:8
+اذكر مكان سياحي بالأردن|البترا:40|البحر الميت:25|العقبة:15|جرش:10|وادي رم:6|عجلون:4
+اذكر شي بتعمله بالطيارة|بنام:35|باكل:20|بحضر فيلم:20|بقرا:10|بسمع موسيقى:8|بطلع من الشباك:7
+اذكر مدينة أوروبية مشهورة|باريس:35|لندن:25|روما:15|برلين:10|برشلونة:8|إسطنبول:7
+اذكر هدية بتجيبها من السفر|شوكولاتة:30|عطور:25|ملابس:15|مغناطيس للثلاجة:12|تذكارات:10|حلويات:8
+اذكر شي بتعمله بالبحر|سباحة:45|تصوير:15|لعب بالرمل:15|تشميس:12|غطس:8|أكل:5
+اذكر طريقة لتحجز فندق|تطبيق:35|موقع إنترنت:25|مكتب سياحي:20|تلفون:12|بالفندق نفسه:8
+اذكر شي بتخاف تنساه بالسفر|الجواز:45|الشاحن:20|المصاري:15|التذاكر:10|الدوا:6|الموبايل:4
+اذكر شي بتلاقيه بالمطار|طيارات:30|شنط:20|سوق حرة:20|بوابات:12|مسافرين:10|قهوة:8
+اذكر شي بتشوفه بالبر والكشتة|خيمة:30|نار:25|نجوم:20|رمل:12|جمال:8|شجر:5
+اذكر بلد مشهور بأكله|إيطاليا:30|تركيا:22|لبنان:18|الهند:12|اليابان:10|المكسيك:8`,
+"الحيوانات|🐾":`اذكر حيوان بعيش بالبيت|قطة:45|عصفور:20|كلب:15|سمك:12|أرنب:5|سلحفاة:3
+اذكر حيوان كبير|فيل:40|زرافة:20|حوت:15|جمل:12|دب:8|وحيد القرن:5
+اذكر حيوان سريع|فهد:45|حصان:20|غزال:15|أرنب:10|نمر:6|صقر:4
+اذكر حيوان بخوّف|أسد:30|أفعى:25|قرش:15|عقرب:12|ذيب:10|تمساح:8
+اذكر حيوان بعيش بالمزرعة|بقرة:35|خروف:25|دجاج:20|حمار:10|حصان:6|ماعز:4
+اذكر حيوان بطير|عصفور:30|نسر:20|حمامة:20|صقر:12|ببغاء:10|بومة:8
+اذكر حيوان بعيش بالمي|سمك:40|حوت:20|دلفين:15|قرش:12|أخطبوط:8|سلحفاة:5
+اذكر حيوان مشهور بالذكاء|دلفين:35|قرد:30|غراب:10|كلب:10|فيل:8|ببغاء:7
+اذكر حيوان صوته مزعج|حمار:40|ديك:25|كلب:15|بعوضة:10|قطة:6|غراب:4
+اذكر حيوان صغير|نملة:35|فار:25|صرصور:15|ذبانة:12|عصفور:8|أرنب:5
+اذكر حيوان بعيش بالصحرا|جمل:50|عقرب:15|أفعى:15|ضب:10|غزال:6|ثعلب:4
+اذكر حيوان بحديقة الحيوانات|أسد:30|زرافة:22|فيل:20|قرد:15|نمر:8|دب:5`,
+"رياضة وصحة|⚽":`اذكر رياضة بتنلعب بطابة|كرة قدم:45|كرة سلة:20|كرة طائرة:12|تنس:10|كرة يد:8|بيسبول:5
+اذكر شي بتعمله لتنزل وزن|رياضة:35|ريجيم:30|مشي:15|تبطيل السكر:10|مي كتير:6|نوم منيح:4
+اذكر لاعب كرة قدم مشهور|ميسي:40|رونالدو:35|محمد صلاح:12|نيمار:6|مبابي:5|بيليه:2
+اذكر شي بتلاقيه بالجيم|أوزان:35|تريدميل:25|مرايات:15|مدرب:12|دراجة:8|مي:5
+اذكر رياضة فردية|سباحة:30|تنس:20|ملاكمة:15|ركض:15|جمباز:10|كاراتيه:10
+اذكر عادة صحية يومية|شرب المي:35|نوم كافي:20|رياضة:20|أكل خضار:12|مشي:8|تفريش السنان:5
+اذكر شي بوجعك بعد الرياضة|رجلين:35|ضهر:25|إيدين:15|بطن:12|رقبة:8|كتف:5
+اذكر شي بتحتاجه بمباراة كرة قدم|طابة:40|ملعب:20|حكم:15|جول:12|لاعبين:8|صافرة:5
+اذكر منتخب كرة قدم قوي|البرازيل:30|الأرجنتين:25|فرنسا:15|ألمانيا:12|إسبانيا:10|المغرب:8
+اذكر سبب للتعب|قلة نوم:40|شغل:20|دراسة:15|جوع:10|مرض:10|حر:5
+اذكر فاكهة فيها فيتامين سي|برتقال:45|ليمون:25|كيوي:12|فراولة:10|جوافة:5|أناناس:3
+اذكر شي بتاخده معك ع النادي|مي:35|منشفة:25|أواعي رياضة:20|سماعات:10|بروتين:6|شامبو:4`,
+"تكنولوجيا وموبايلات|📱":`اذكر تطبيق ع موبايلك|واتساب:40|إنستغرام:20|تيك توك:15|يوتيوب:12|سناب:8|فيسبوك:5
+اذكر شي بتعمله لما يعلق الموبايل|بطفيه وبشغله:45|بستنى:20|بسكّر التطبيقات:15|بخبطه:10|بعصّب:6|بشحنه:4
+اذكر شي بنعمله ع الإنترنت|سوشال ميديا:30|يوتيوب:20|تسوق:15|ألعاب:15|دراسة:12|أخبار:8
+اذكر شركة تكنولوجيا مشهورة|آبل:30|سامسونج:25|جوجل:20|مايكروسوفت:12|ميتا:8|هواوي:5
+اذكر شي بخلّص بطارية الموبايل|ألعاب:35|فيديوهات:25|سوشال ميديا:15|إضاءة الشاشة:12|GPS:8|كاميرا:5
+اذكر شي بتلاقيه مع الكمبيوتر|كيبورد:30|ماوس:25|شاشة:25|سماعات:10|كاميرا:6|ميكروفون:4
+اذكر لعبة إلكترونية مشهورة|ببجي:35|فورتنايت:20|فيفا:20|ماينكرافت:15|كاندي كراش:6|روبلوكس:4
+اذكر أول شي بتفتحه ع الموبايل الصبح|الساعة:25|واتساب:25|المنبه:20|إنستغرام:15|الأخبار:8|الطقس:7
+اذكر سبب لتغيّر موبايلك|انكسر:35|صار بطيء:25|موديل جديد:20|البطارية:10|ضاع:6|المساحة:4
+اذكر شي بتصوره بالموبايل|أكل:30|سيلفي:25|ناس:15|طبيعة:15|ورق دراسة:10|ملابس:5
+اذكر شي بتسأل عنه جوجل|الطقس:30|معنى كلمة:20|وصفة أكل:20|طريق:15|ترجمة:10|أخبار:5
+اذكر شي بتعطيه للولد عشان يسكت|موبايل:45|شوكولاتة:25|تابلت:12|لعبة:10|مصاري:5|بسكوت:3`,
+"مناسبات وأعياد|🎉":`اذكر شي بتلاقيه بالعرس|عروس:35|كيك:20|دبكة:15|أكل:12|زفة:10|ورد:8
+اذكر شي بنعمله بالعيد|عيدية:35|زيارات:25|أواعي جديدة:15|معمول:12|صلاة العيد:8|ألعاب:5
+اذكر شي بتلاقيه ع سفرة رمضان|تمر:30|شوربة:25|قطايف:15|فتوش:12|عصير:10|سمبوسك:8
+اذكر شي بتلاقيه بعيد الميلاد|كيك:40|شموع:20|هدايا:15|بالونات:12|أغنية:8|زينة:5
+اذكر هدية مناسبة للأم|ورد:25|عطر:22|ذهب:20|شنطة:15|ملابس:10|ساعة:8
+اذكر شي بتعمله ليلة العيد|حنة:25|تجهيز الأواعي:25|معمول:20|تنظيف:15|سهر:10|تسوق:5
+اذكر شي بتسمعه بالعرس|زغاريد:35|أغاني:30|مبروك:15|دبكة:10|طبل:6|زمامير:4
+اذكر لون بتلبسه العروس|أبيض:70|أوف وايت:12|ذهبي:8|وردي:6|فضي:4
+اذكر شي بنعمله بالتخرج|صور:35|حفلة:25|رمي القبعة:15|هدايا:12|ورد:8|بكا:5
+اذكر أكلة بتنعمل بالعزايم|منسف:40|مقلوبة:20|كبسة:15|محاشي:12|مندي:8|معكرونة:5
+اذكر شي بتلاقيه ع السحور|لبن:25|تمر:20|حمص:15|بيض:15|خبز:13|جبنة:12
+اذكر شي بتعمله لما تزور حدا|بتجيب حلو:35|بتسلّم:20|بتشرب قهوة:20|بتبارك:12|بتسأل عن الحال:8|بتجيب ورد:5`,
+"لبس وموضة|👗":`اذكر شي بتلبسه بالشتا|جاكيت:35|كنزة صوف:25|شال:15|طاقية:12|جزمة:8|كفوف:5
+اذكر إكسسوار بتلبسه البنت|حلق:25|إسوارة:22|خاتم:20|ساعة:15|عقد:12|توكة:6
+اذكر لون مشهور بالملابس|أسود:35|أبيض:25|كحلي:15|بيج:12|أحمر:8|رمادي:5
+اذكر شي بتلبسه بالصيف|تيشيرت:35|شورت:20|صندل:15|قبعة:12|نظارة شمس:10|فستان:8
+اذكر نوع حذاء|بوط رياضة:40|كعب:20|صندل:15|شبشب:12|جزمة جلد:8|بوت:5
+اذكر شي بتشتريه من المول|أواعي:40|أحذية:20|عطور:15|أكل:12|إكسسوارات:8|مكياج:5
+اذكر شي بتحطه البنت بشنطتها|موبايل:25|مكياج:20|مصاري:18|محارم:15|مفاتيح:12|عطر:10
+اذكر شي بتعمله قبل ما تطلع|بتلبس:25|بتتعطر:25|بتسرّح:20|بتطلع بالمراية:15|بتاخد الموبايل:10|بتسكّر الباب:5
+اذكر شي بنلبسه ع الراس|طاقية:30|حجاب:25|شماغ:20|قبعة:15|برنيطة:10
+اذكر شي بتلاقيه بالخزانة|أواعي:40|علاقات:20|شنط:15|أحذية:12|بطانيات:8|ألبومات:5
+اذكر شي بخرّب الأواعي|غسيل غلط:30|بقعة:25|كوي:15|شق:12|تكميش:10|الشمس:8
+اذكر ماركة ملابس مشهورة|زارا:30|نايك:25|أديداس:20|H&M:12|ديفاكتو:8|غوتشي:5`,
+"سيارات ومواصلات|🚗":`اذكر شي بتلاقيه بالسيارة|ستيرنغ:30|كراسي:20|مراية:15|راديو:15|حزام أمان:12|مكيف:8
+اذكر سبب لأزمة السير|حادث:35|الدوام:25|إشارة:15|مطر:12|شارع مسكّر:8|عرس:5
+اذكر ماركة سيارات|تويوتا:30|هيونداي:20|مرسيدس:18|كيا:15|BMW:10|تسلا:7
+اذكر وسيلة مواصلات|سيارة:30|باص:25|تكسي:20|طيارة:12|قطار:8|دراجة:5
+اذكر شي بعصّب السواق|الأزمة:35|حدا قطع عليه:25|الزمامير:15|إشارة حمرا:12|مطب:8|شرطي:5
+اذكر شي لازم تفحصه بالسيارة|زيت:35|كفرات:25|بنزين:20|مي:10|فرامل:6|بطارية:4
+اذكر لون سيارة منتشر|أبيض:40|أسود:25|فضي:15|رمادي:12|أحمر:5|أزرق:3
+اذكر شي بتعمله وإنت بالأزمة|بسمع أغاني:35|بزمّر:20|بحكي ع التلفون:15|بعصّب:12|بستنى:10|بطلع ع الموبايل:8
+اذكر شي بتحكيه لسواق التكسي|قديش الأجرة:35|شغّل العداد:25|ع اليمين:15|سرّع شوي:12|شغّل المكيف:8|استنى هون:5
+اذكر شي ممنوع وإنت سايق|التلفون:40|السرعة:25|قطع الإشارة:15|النوم:10|كتابة رسايل:6|بدون حزام:4
+اذكر شي بتلاقيه بمحطة البنزين|بنزين:40|ماركت:20|مي:15|هوا للكفرات:12|غسيل سيارات:8|قهوة:5
+اذكر شي بتعمله قبل سفرة بالسيارة|بعبّي بنزين:40|بفحص الكفرات:20|بجيب أكل:15|بجهز أغاني:12|بنظفها:8|بنام منيح:5`,
+"يومياتنا|🌞":`اذكر شي بتعمله أول ما تصحى|بغسل وجهي:30|بفتح الموبايل:25|بشرب قهوة:20|بصلي:12|بفرّش سناني:8|بطفي المنبه:5
+اذكر شي بأخرك بالصبح|النوم:40|المنبه:20|الحمام:15|اللبس:12|الفطور:8|الأزمة:5
+اذكر شي بتعمله قبل النوم|الموبايل:35|بفرّش سناني:20|بقرا:15|بصلي:12|بشرب مي:10|بطفي الضو:8
+اذكر شي بتلاقيه بالحمام|صابون:30|شامبو:25|فرشاة سنان:20|منشفة:12|مراية:8|معجون:5
+اذكر شي بتنساه دايماً|المفاتيح:35|الشاحن:20|الموبايل:15|الأسماء:12|المحفظة:10|المواعيد:8
+اذكر شي بتشتريه من الدكانة|خبز:35|حليب:25|بيض:15|مي:12|شيبس:8|جبنة:5
+اذكر شي بتعمله لما تزهق|موبايل:35|نوم:20|أكل:20|طلعة:12|تلفزيون:8|بتصل بصاحبي:5
+اذكر شي بصحّيك من النوم|المنبه:40|الأم:25|الشمس:12|الإزعاج:10|الجوع:8|الأذان:5
+اذكر شي بتعمله بالويكند|نوم:35|طلعة:25|زيارة الأهل:15|أكل برا:12|تنظيف:8|تسوق:5
+اذكر شي بتحطه بالمحفظة|مصاري:45|هوية:25|بطاقة بنك:15|صور:8|فواتير:4|رخصة:3
+اذكر شي بزعج الجيران|الإزعاج:35|صف السيارات:25|الزبالة:15|الأولاد:12|ريحة الأكل:8|العمار:5
+اذكر شي بتعمله لما يقطع النت|بطفي الراوتر:30|بستنى:25|بتصل بالشركة:15|بنام:12|بفتح داتا:10|بقرا:8`,
+"طبيعة وطقس|🌦️":`اذكر شي بتشوفه بالسما|شمس:30|قمر:25|غيوم:20|نجوم:15|طيارة:6|عصافير:4
+اذكر شي بصير بالشتا|مطر:40|برد:25|تلج:15|رعد:10|غيوم:6|رشح:4
+اذكر شي بتعمله لما تتلج|رجل التلج:35|تصوير:20|لعب:20|قعدة بالبيت:12|سحلب:8|عطلة:5
+اذكر لون من ألوان قوس قزح|أحمر:30|أزرق:22|أخضر:18|أصفر:15|برتقالي:10|بنفسجي:5
+اذكر شجرة مشهورة|زيتون:40|نخلة:25|صنوبر:15|تفاح:10|أرز:6|ليمون:4
+اذكر شي بتلاقيه بالغابة|شجر:40|حيوانات:20|عصافير:12|ورق:10|نهر:10|فطر:8
+اذكر ورد مشهور|جوري:45|ياسمين:25|توليب:12|دوار الشمس:8|فل:6|أوركيد:4
+اذكر فصل من فصول السنة|صيف:35|شتا:30|ربيع:25|خريف:10
+اذكر شي بتحتاجه بيوم حر|مكيف:35|مي:25|بوظة:15|مروحة:12|نظارة شمس:8|واقي شمس:5
+اذكر صوت بتسمعه بالطبيعة|عصافير:40|مي:20|هوا:15|رعد:10|حشرات:10|ورق الشجر:5
+اذكر كوكب|الأرض:35|المريخ:25|زحل:15|المشتري:12|عطارد:8|الزهرة:5
+اذكر شي بتلاقيه ع الشط|رمل:35|صدف:25|مي:15|شمسية:12|ناس:8|موج:5`,
+"أطفال وطفولة|🧸":`اذكر لعبة بلعبوها الأطفال برا|غميضة:30|نط الحبلة:20|طابة:20|زقطة:12|مراجيح:10|بسكليت:8
+اذكر كرتون قديم بتحبه|كابتن ماجد:30|ريمي:20|سالي:15|عدنان ولينا:15|توم وجيري:12|جزيرة الكنز:8
+اذكر شي بحبه الأطفال|الحلو:35|الألعاب:25|الكرتون:15|الحديقة:12|الموبايل:8|البوظة:5
+اذكر شي بخوّف الأطفال|العتمة:35|الدكتور:25|الإبرة:15|الغول:12|الكلب:8|الرعد:5
+اذكر شي بتلاقيه بحديقة الألعاب|مراجيح:40|زحليقة:25|رمل:12|دويخة:10|بوظة:8|أطفال:5
+اذكر أول كلمة بحكيها الطفل|ماما:50|بابا:35|أح:5|دادا:5|لا:5
+اذكر شي بتحطه بشنطة البيبي|حفاضات:35|حليب:25|رضاعة:15|محارم مبللة:12|أواعي:8|لعبة:5
+اذكر شي بعمله الطفل لما يزعل|بعيّط:45|بصرّخ:20|بضرب:12|بحرد:10|بنام:8|بكسّر:5
+اذكر حلو بحبه الأطفال|شوكولاتة:40|سكاكر:20|بوظة:20|علكة:10|مصاصة:6|شيبس:4
+اذكر شي بنقوله للطفل ليسكت|بجيبلك حلو:30|يلا ننام:20|ماما جاية:15|خذ الموبايل:15|خلص:12|بنطلع مشوار:8
+اذكر لعبة بتحبها البنات الصغار|باربي:40|مطبخ:20|عرايس:15|مكياج:12|بيت:8|دبدوب:5
+اذكر شي بتعمله الأم لما يمرض ابنها|دكتور:35|دوا:25|تقيس الحرارة:20|كمادات:10|شوربة:6|سهر:4`,
+"معلومات عامة|🧠":`اذكر شي لونه أحمر|تفاح:30|فراولة:25|دم:15|ورد:12|بندورة:10|إشارة:8
+اذكر شي لونه أصفر|موز:35|شمس:25|ليمون:20|ذهب:10|تكسي:6|جبنة:4
+اذكر شي فيه أرقام|ساعة:30|تلفون:25|آلة حاسبة:20|مصاري:12|تقويم:8|كتاب:5
+اذكر شي مدوّر|طابة:40|شمس:20|ساعة:15|قمر:12|خاتم:8|صحن:5
+اذكر شي بطير غير الطيور|طيارة:45|بالون:20|طيارة ورق:15|هليكوبتر:10|درون:6|ذبانة:4
+اذكر شي إله عجال|سيارة:40|بسكليت:25|باص:12|عربانة:10|كرسي مكتب:8|شنطة سفر:5
+اذكر شي بنفتحه وبنسكّره|باب:40|شباك:20|ثلاجة:15|شنطة:12|عيون:8|كتاب:5
+اذكر شي سخن|شاي:30|نار:25|شمس:20|قهوة:12|فرن:8|شوربة:5
+اذكر شي بارد|تلج:35|بوظة:25|ثلاجة:20|مي:12|مكيف:5|عصير:3
+اذكر شي ريحته حلوة|عطر:35|ورد:25|قهوة:15|خبز سخن:12|بخور:8|صابون:5
+اذكر شي إله مفتاح|باب:35|سيارة:30|خزنة:12|بيت:10|خزانة:8|قفل:5
+اذكر شي بتلاقيه بالسوبرماركت|خضرة:25|خبز:20|حليب:20|عربايات:15|كاشير:12|شيبس:8`,
+"مواقف ومشاعر|😂":`اذكر سبب للضحك|نكتة:35|موقف محرج:20|فيديو:20|صاحبي:12|كرتون:8|غلطة:5
+اذكر شي بعصّبك|حدا يتأخر:25|الأزمة:25|النت البطيء:20|الإزعاج:15|الكذب:10|الجوع:5
+اذكر شي ببسطك|العيلة:25|أكل طيب:20|السفر:20|النجاح:15|الصحاب:12|المصاري:8
+اذكر شي بتعمله لما تكون جوعان|باكل:40|بطلب ديليفري:25|بعصّب:15|بفتح الثلاجة:12|بطبخ:5|بنام:3
+اذكر صفة حلوة بالصاحب|وفي:35|صادق:25|بضحّك:15|كريم:12|بسمعك:8|ذكي:5
+اذكر شي بتعمله لما تتوتر|بهز رجلي:25|باكل:25|بحكي كتير:15|بمشي:15|بعرق:12|بسكت:8
+اذكر شي بخجّلك|المدح:25|غلطة قدام الناس:25|صوري القديمة:15|إني أوقع:15|نسيان اسم حدا:12|الحمرة بالوجه:8
+اذكر شي بتحكيه لما تتأخر|ع الطريق:40|خمس دقايق:25|في أزمة:15|نمت:10|طالع هلأ:10
+اذكر سبب لتعتذر|تأخرت:30|زعّلت حدا:25|نسيت:20|غلطت:15|كسرت شي:10
+اذكر شي بتعمله لما تنجح|بفرح:25|بحتفل:25|بحكي للأهل:20|بنشر ع السوشال:15|بعزم:10|بحمد الله:5
+اذكر شي ما بتقدر تعيش بدونه|الأهل:30|الموبايل:25|الأكل:15|القهوة:12|النت:10|الصحاب:8
+اذكر شي بتعمله لما تزعل|بنام:30|بسكت:25|بعيّط:15|باكل:12|بطلع لحالي:10|بحكي لصاحبي:8`
+};
+const CATS = Object.entries(RAW).map(([k,v],ci)=>{
+  const [name,emoji]=k.split('|');
+  const qs=v.trim().split('\n').map((line,qi)=>{
+    const parts=line.split('|');
+    const a=parts.slice(1).map(x=>{const i=x.lastIndexOf(':');return {t:x.slice(0,i).trim(),p:+x.slice(i+1)}}).sort((x,y)=>y.p-x.p);
+    return {id:ci+'-'+qi,q:parts[0].trim(),a};
+  });
+  return {name,emoji,qs};
+});
+
+/* ================= أدوات ================= */
+const PREFIX='mynashtar-fam-v1-';
+const app=document.getElementById('app'), fx=document.getElementById('fx');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clean=(s,n=20)=>String(s??'').replace(/[\u0000-\u001f]/g,'').trim().slice(0,n);
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let actx=null;
+function snd(type){
+  try{
+    actx=actx||new (window.AudioContext||window.webkitAudioContext)();
+    const seq={reveal:[[880,.08],[1320,.18]],strike:[[150,.5]],buzz:[[620,.12],[620,.12]],award:[[660,.1],[880,.1],[1100,.25]],win:[[523,.15],[659,.15],[784,.15],[1046,.4]]}[type]||[[440,.1]];
+    let t=actx.currentTime;
+    for(const [f,d] of seq){const o=actx.createOscillator(),g=actx.createGain();o.type=type==='strike'?'sawtooth':'triangle';o.frequency.value=f;g.gain.setValueAtTime(.25,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(actx.destination);o.start(t);o.stop(t+d);t+=d*.9}
+  }catch(e){}
+  if(type==='strike'||type==='buzz')try{navigator.vibrate&&navigator.vibrate(type==='strike'?[300]:[80,40,80])}catch(e){}
+}
+function bigX(n){fx.innerHTML='<div class="big-x"><span>'+'✖'.repeat(Math.max(1,Math.min(3,n||1)))+'</span></div>';setTimeout(()=>fx.innerHTML='',950)}
+function confetti(){const cols=['#ffc83d','#36c5ff','#ff6bd6','#2ecc71','#ff4d5e'];for(let i=0;i<70;i++){const d=document.createElement('div');d.className='conf';d.style.left=Math.random()*100+'vw';d.style.background=cols[i%5];d.style.animationDuration=(2+Math.random()*2)+'s';d.style.animationDelay=Math.random()*.8+'s';document.body.appendChild(d);setTimeout(()=>d.remove(),5000)}}
+async function wake(){try{if(navigator.wakeLock)await navigator.wakeLock.request('screen')}catch(e){}}
+function playEv(ev,seen){if(!ev||ev.id===seen)return;snd(ev.type);if(ev.type==='strike')bigX(ev.n);if(ev.type==='win')confetti()}
+
+/* ================= الشاشة الرئيسية ================= */
+function home(){
+  app.innerHTML=`<h1>مين الأشطر؟</h1><p class="sub">احزروا شو قالوا الناس! 🎤 لعبة فريقين للسهرة</p>
+  <button class="btn" id="h">🎤 افتح غرفة (أنا المقدّم)</button>
+  <button class="btn sec" id="j">📱 انضم للعبة بتلفوني</button>
+  <div class="card"><b>كيف بتنلعب؟</b><ol class="how">
+  <li>واحد بيفتح غرفة وبصير هو المقدّم: بيشوف كل الأجوبة وبيحكم.</li>
+  <li>الباقي بيمسحوا الـQR أو بيفتحوا الرابط وبيختاروا فريقهم. كل تلفون بيصير جرس 🔴</li>
+  <li>أول واحد بيضغط الجرس بجاوب. صح؟ فريقه بيكمّل. 3 غلطات ✖✖✖؟ الفريق التاني بيقدر يسرق النقاط بجواب واحد.</li>
+  <li>آخر جولتين النقاط ×2 و×3!</li></ol>
+  <p class="muted">ما في نت عند الكل؟ المقدّم بيقدر يلعبها لحاله ع تلفون واحد ويضغط هو مين سبق.</p></div>`;
+  document.getElementById('h').onclick=()=>{wake();hostInit()};
+  document.getElementById('j').onclick=()=>joinScreen('');
+}
+
+/* ================= المقدّم ================= */
+const S={teams:[{name:'الفريق الأول',score:0},{name:'الفريق التاني',score:0}],rounds:6,multi:true,cats:CATS.map((_,i)=>i),
+  round:0,phase:'lobby',q:null,rev:[],strikes:0,control:null,bank:0,buzz:null,rid:1,ev:null,award:null,players:{}};
+let peer=null,code=null,conns=new Set(),netOk=false,netErr='',lastEvH=null,evN=0;
+const mult=()=>!S.multi||S.rounds<3?1:S.round===S.rounds?3:S.round===S.rounds-1?2:1;
+function ev(type,extra){S.ev=Object.assign({id:++evN,type},extra||{})}
+
+function hostInit(){
+  const saved=LS.get('mynashtar-setup',null);
+  if(saved){S.teams[0].name=saved.t0||S.teams[0].name;S.teams[1].name=saved.t1||S.teams[1].name;S.rounds=saved.r||6;S.multi=saved.m!==false;if(Array.isArray(saved.c)&&saved.c.length)S.cats=saved.c.filter(i=>i<CATS.length)}
+  startNet();renderHost();
+}
+function startNet(){
+  if(typeof Peer==='undefined'){netErr='مكتبة الربط ما اشتغلت (في نت؟). بتقدروا تلعبوا ع تلفون واحد.';return}
+  code=String(Math.floor(1000+Math.random()*9000));
+  try{peer=new Peer(PREFIX+code,{debug:0})}catch(e){netErr='الربط ما اشتغل.';return}
+  peer.on('open',()=>{netOk=true;netErr='';updLobby()});
+  peer.on('error',e=>{
+    if(e.type==='unavailable-id'){try{peer.destroy()}catch(_){}startNet();return}
+    if(!netOk){netErr='الربط مش شغال هلأ ('+esc(e.type)+'). جرّبوا تحدّثوا الصفحة، أو العبوا ع تلفون واحد.';updLobby()}
+  });
+  peer.on('disconnected',()=>{try{peer.reconnect()}catch(_){}});
+  peer.on('connection',c=>{
+    c.on('open',()=>{conns.add(c);send(c)});
+    c.on('data',d=>onMsg(c,d));
+    c.on('close',()=>{conns.delete(c);delete S.players[c.peer];refresh()});
+  });
+}
+function pub(){
+  const pl=[[],[]];Object.values(S.players).forEach(p=>{if(p.team===0||p.team===1)pl[p.team].push(p.name)});
+  return {t:'state',phase:S.phase,teams:S.teams,round:S.round,rounds:S.rounds,mult:mult(),strikes:S.strikes,control:S.control,bank:S.bank,buzz:S.buzz,rid:S.rid,ev:S.ev,award:S.award,pl,
+    q:S.q?{q:S.q.q,cat:S.q.cat,a:S.q.a.map((x,i)=>S.rev[i]?{t:x.t,p:x.p}:null)}:null};
+}
+function send(c){try{if(c.open)c.send(pub())}catch(e){}}
+function broadcast(){conns.forEach(send)}
+function refresh(){if(S.phase==='lobby')updLobby();else renderHost();broadcast()}
+function onMsg(c,d){
+  if(!d||typeof d!=='object')return;
+  if(d.t==='hello'){S.players[c.peer]={name:clean(d.name)||'لاعب',team:(d.team===0||d.team===1)?d.team:null};refresh();return}
+  const p=S.players[c.peer];if(!p)return;
+  if(d.t==='team'&&(d.team===0||d.team===1)){p.team=d.team;refresh();return}
+  if(d.t==='buzz'&&S.phase==='buzz'&&!S.buzz&&d.rid===S.rid&&(p.team===0||p.team===1)){S.buzz={team:p.team,name:p.name};ev('buzz');renderHost();broadcast()}
+}
+function saveSetup(){LS.set('mynashtar-setup',{t0:S.teams[0].name,t1:S.teams[1].name,r:S.rounds,m:S.multi,c:S.cats})}
+
+function renderLobby(){
+  app.innerHTML=`<div class="topbar"><button class="link" id="back">→ رجوع</button><b>إعداد اللعبة</b><span></span></div>
+  <div class="card" id="net"></div>
+  <div class="card"><div class="row"><div><label>اسم الفريق الأول</label><input id="t0" maxlength="20" value="${esc(S.teams[0].name)}"></div>
+  <div><label>اسم الفريق التاني</label><input id="t1" maxlength="20" value="${esc(S.teams[1].name)}"></div></div>
+  <div class="row"><div><label>عدد الجولات</label><select id="rounds">${[3,4,5,6,7,8,10,12].map(n=>`<option ${n===S.rounds?'selected':''}>${n}</option>`).join('')}</select></div>
+  <div><label>آخر جولتين ×2 و×3</label><select id="multi"><option value="1" ${S.multi?'selected':''}>أيوه</option><option value="0" ${!S.multi?'selected':''}>لا</option></select></div></div></div>
+  <div class="card"><div class="topbar"><b>التصنيفات</b><button class="link" id="all">الكل / ولا شي</button></div><div class="chips" id="cats"></div>
+  <p class="muted" id="qcount"></p></div>
+  <div class="card"><b>اللاعبين</b><div class="plist" id="pl"></div><p class="muted" id="wt"></p></div>
+  <button class="btn" id="start">▶ ابدأ اللعبة</button>`;
+  const cats=document.getElementById('cats');
+  const drawCats=()=>{cats.innerHTML=CATS.map((c,i)=>`<button class="chip ${S.cats.includes(i)?'on':''}" data-i="${i}">${c.emoji} ${esc(c.name)}</button>`).join('');
+    document.getElementById('qcount').textContent=S.cats.reduce((s,i)=>s+CATS[i].qs.length,0)+' سؤال مختار';
+    document.getElementById('start').disabled=!S.cats.length};
+  cats.onclick=e=>{const b=e.target.closest('.chip');if(!b)return;const i=+b.dataset.i;S.cats=S.cats.includes(i)?S.cats.filter(x=>x!==i):[...S.cats,i];drawCats()};
+  document.getElementById('all').onclick=()=>{S.cats=S.cats.length===CATS.length?[]:CATS.map((_,i)=>i);drawCats()};
+  const tn=i=>e=>{S.teams[i].name=clean(e.target.value)||(i?'الفريق التاني':'الفريق الأول');clearTimeout(tn.t);tn.t=setTimeout(()=>{updLobby();broadcast()},300)};
+  document.getElementById('t0').oninput=tn(0);document.getElementById('t1').oninput=tn(1);
+  document.getElementById('rounds').onchange=e=>S.rounds=+e.target.value;
+  document.getElementById('multi').onchange=e=>S.multi=e.target.value==='1';
+  document.getElementById('start').onclick=startGame;
+  document.getElementById('back').onclick=()=>{if(confirm('أكيد؟ الغرفة رح تتسكّر.')){try{peer&&peer.destroy()}catch(e){}location.href=location.pathname}};
+  drawCats();updLobby();
+}
+function joinUrl(){return location.origin+location.pathname+'?join='+code}
+function updLobby(){
+  const net=document.getElementById('net');if(!net)return;
+  if(netOk){
+    let qr='';try{if(window.qrcode&&location.protocol.startsWith('http')){const q=qrcode(0,'M');q.addData(joinUrl());q.make();qr=q.createSvgTag({cellSize:4,margin:2,scalable:true})}}catch(e){}
+    net.innerHTML=`<div class="center"><span class="dot ok"></span><b>الغرفة جاهزة</b> — كود الغرفة:</div><div class="code">${code}</div>
+    ${qr?`<div class="qr">${qr}</div>`:''}
+    <div class="row"><a class="btn ta" style="text-decoration:none;text-align:center" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent('تعالوا نلعب مين الأشطر؟ 🎤 افتحوا الرابط: '+joinUrl())}">واتساب</a>
+    <button class="btn sec" id="cp">نسخ الرابط</button></div>
+    <p class="muted center">لازم كل التلفونات يكون فيها نت (واي فاي أو داتا).</p>`;
+    const cp=document.getElementById('cp');if(cp)cp.onclick=()=>{navigator.clipboard&&navigator.clipboard.writeText(joinUrl()).then(()=>cp.textContent='✔ انسخ')};
+  }else net.innerHTML=`<div class="center"><span class="dot"></span>${netErr||'عم نفتح الغرفة...'}</div>`;
+  const pl=document.getElementById('pl');if(!pl)return;
+  const P=pub().pl, wait=Object.values(S.players).filter(p=>p.team==null).map(p=>p.name);
+  pl.innerHTML=[0,1].map(i=>`<div><h4 style="color:${i?'var(--b)':'var(--a)'}">${esc(S.teams[i].name)} (${P[i].length})</h4>${P[i].map(n=>`<span class="pill">${esc(n)}</span>`).join('')||'<span class="muted">لسا ما حدا</span>'}</div>`).join('')
+;
+  document.getElementById('wt').textContent=wait.length?'عم يختاروا فريق: '+wait.join('، '):'';
+}
+
+function pickQ(){
+  let used=new Set(LS.get('mynashtar-used',[]));
+  let pool=[];S.cats.forEach(ci=>CATS[ci].qs.forEach(q=>{if(!used.has(q.id))pool.push([ci,q])}));
+  if(!pool.length){const ids=new Set();S.cats.forEach(ci=>CATS[ci].qs.forEach(q=>ids.add(q.id)));used=new Set([...used].filter(x=>!ids.has(x)));S.cats.forEach(ci=>CATS[ci].qs.forEach(q=>pool.push([ci,q])))}
+  const [ci,q]=pool[Math.floor(Math.random()*pool.length)];
+  used.add(q.id);LS.set('mynashtar-used',[...used]);
+  return {q:q.q,a:q.a,cat:CATS[ci].emoji+' '+CATS[ci].name};
+}
+function startGame(){saveSetup();S.teams.forEach(t=>t.score=0);S.round=0;wake();nextRound()}
+function newQ(){S.q=pickQ();S.rev=S.q.a.map(()=>false);S.strikes=0;S.control=null;S.bank=0;S.buzz=null;S.rid++;S.award=null;S.phase='buzz'}
+function nextRound(){
+  if(S.round>=S.rounds){S.phase='over';ev('win');renderHost();broadcast();return}
+  S.round++;newQ();ev('round');renderHost();broadcast();
+}
+function award(t,why){S.teams[t].score+=S.bank;S.award={t,amt:S.bank,why};S.bank=0;S.phase='roundEnd';ev('award')}
+function reveal(i){
+  if(S.rev[i])return;
+  if(S.phase==='roundEnd'||S.phase==='over'){S.rev[i]=true;ev('reveal');return done()}
+  if(S.phase==='buzz'&&!S.buzz){alert('حدد أول مين سبق (الأزرار تحت).');return}
+  S.rev[i]=true;S.bank+=S.q.a[i].p*mult();ev('reveal');
+  if(S.phase==='buzz'){S.control=S.buzz.team;S.phase='play'}
+  else if(S.phase==='steal'){award(1-S.control,'steal');return done()}
+  if(S.phase==='play'&&S.rev.every(Boolean))award(S.control,'all');
+  done();
+}
+function strike(){
+  if(S.phase==='buzz'&&S.buzz){S.control=1-S.buzz.team;S.phase='play';ev('strike',{n:1})}
+  else if(S.phase==='play'){S.strikes++;ev('strike',{n:S.strikes});if(S.strikes>=3)S.phase='steal'}
+  else if(S.phase==='steal'){ev('strike',{n:1});award(S.control,'nosteal')}
+  done();
+}
+function done(){renderHost();broadcast()}
+
+function scoresHtml(st,mine){
+  return `<div class="scores">${[0,1].map(i=>{const el=`<div class="team ${i?'b':'a'} ${st.control===i&&(st.phase==='play'||st.phase==='steal')?'ctl':''}"><div class="n">${esc(st.teams[i].name)}${mine===i?' (فريقك)':''}</div><div class="s">${st.teams[i].score}</div></div>`;return el}).join(`<div class="mid"><div class="muted">جولة ${st.round}/${st.rounds}</div>${st.mult>1?`<span class="badge">×${st.mult}</span>`:''}</div>`)}</div>`;
+}
+function boardHtml(a,host){
+  return `<div class="board">${a.map((x,i)=>{
+    if(host)return `<div class="slot ${S.rev[i]?'rev':'hid'}" data-i="${i}"><span class="num">${i+1}</span><span class="t">${esc(x.t)}</span><span class="p">${x.p}</span></div>`;
+    return x?`<div class="slot rev"><span class="num">${i+1}</span><span class="t">${esc(x.t)}</span><span class="p">${x.p}</span></div>`:`<div class="slot ph"><span class="num">${i+1}</span><span class="t">؟</span></div>`;
+  }).join('')}</div>`;
+}
+function strikesHtml(n){return `<div class="strikes">${[1,2,3].map(i=>`<div class="x ${i<=n?'on':''}">✖</div>`).join('')}</div>`}
+function winnerText(st){const [a,b]=st.teams;return a.score===b.score?'تعادل! 🤝':'🏆 فاز '+esc(a.score>b.score?a.name:b.name)+'!'}
+
+function renderHost(){
+  if(S.phase==='lobby')return renderLobby();
+  const st=pub(),T=i=>esc(S.teams[i].name);
+  if(S.ev&&S.ev.id!==lastEvH){playEv(S.ev,lastEvH);lastEvH=S.ev.id}
+  if(S.phase==='over'){
+    app.innerHTML=scoresHtml(st)+`<div class="win">${winnerText(st)}</div>
+    <button class="btn" id="again">🔁 لعبة جديدة بنفس الفرق</button><button class="btn sec" id="setup">⚙ رجوع للإعدادات</button>`;
+    document.getElementById('again').onclick=startGame;
+    document.getElementById('setup').onclick=()=>{S.phase='lobby';S.ev=null;renderHost();broadcast()};
+    return;
+  }
+  let status='',btns='';
+  if(S.phase==='buzz'){
+    if(!S.buzz){status='🔔 الجرس مفتوح! أول واحد بيضغط بجاوب';
+      btns=`<p class="muted center">أو حدد إنت مين سبق:</p><div class="row"><button class="btn ta" data-b="0">${T(0)}</button><button class="btn tb" data-b="1">${T(1)}</button></div><button class="btn sec" id="skip">🔄 غيّر السؤال</button>`}
+    else{status=`🔴 سبق ${S.buzz.name?'<b>'+esc(S.buzz.name)+'</b> من ':''}<b>${T(S.buzz.team)}</b><br><span class="muted">الجواب صح؟ اضغط عليه باللوحة. غلط؟ اضغط ✖</span>`;
+      btns=`<button class="btn red" id="x">✖ جواب غلط</button><button class="btn sec" id="reopen">🔁 افتح الجرس من جديد</button>`}
+  }else if(S.phase==='play'){status=`الدور مع <b>${T(S.control)}</b> — كل واحد بالدور بجاوب`;btns=`<button class="btn red" id="x">✖ جواب غلط</button>`}
+  else if(S.phase==='steal'){status=`⚡ فرصة سرقة لـ <b>${T(1-S.control)}</b>: جواب واحد بس!<br><span class="muted">صح؟ اضغطه باللوحة.</span>`;btns=`<button class="btn red" id="x">✖ السرقة فشلت</button>`}
+  else if(S.phase==='roundEnd'){const a=S.award;status=`🎉 <b>${T(a.t)}</b> أخد <b>${a.amt}</b> نقطة${a.why==='steal'?' (سرقة!)':''}`;
+    btns=`${S.rev.every(Boolean)?'':'<button class="btn sec" id="rest">👁 اكشف باقي الأجوبة</button>'}<button class="btn" id="next">${S.round>=S.rounds?'🏆 النتيجة النهائية':'▶ السؤال الجاي'}</button>`}
+  app.innerHTML=`<div class="topbar"><span class="muted"><span class="dot ${netOk?'ok':''}"></span>${netOk?'كود '+code+' · '+conns.size+' تلفون':'تلفون واحد'}</span><button class="link" id="end">إنهاء اللعبة</button></div>`
+   +scoresHtml(st)+`<div class="q"><span class="cat">${esc(S.q.cat)}</span>${esc(S.q.q)}</div>`
+   +`<div class="bank">نقاط الجولة: <b>${S.bank}</b>${mult()>1?' (النقاط ×'+mult()+')':''}</div>`
+   +`<div class="status">${status}</div>`+boardHtml(S.q.a,true)+(S.phase==='play'||S.phase==='steal'?strikesHtml(S.strikes):'')+btns
+   +`<p class="muted center">إنت المقدّم: الأجوبة الباهتة مخفية عن اللاعبين. اضغط ع أي جواب لتكشفه.</p>`;
+  app.querySelectorAll('.slot').forEach(s=>s.onclick=()=>reveal(+s.dataset.i));
+  app.querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>{S.buzz={team:+b.dataset.b,name:null};ev('buzz');done()});
+  const on=(id,f)=>{const e=document.getElementById(id);if(e)e.onclick=f};
+  on('x',strike);on('skip',()=>{newQ();ev('round');done()});
+  on('reopen',()=>{S.buzz=null;S.rid++;done()});
+  on('rest',()=>{S.rev=S.rev.map(()=>true);ev('reveal');done()});
+  on('next',nextRound);
+  on('end',()=>{if(confirm('تنهي اللعبة وترجع للإعدادات؟')){S.phase='lobby';S.ev=null;renderHost();broadcast()}});
+}
+
+/* ================= اللاعب ================= */
+const P={name:LS.get('mynashtar-name',''),team:null,st:null,conn:null,peer:null,code:'',status:'',seen:null,buzzed:0,retry:0};
+function joinScreen(c){
+  app.innerHTML=`<div class="topbar"><button class="link" id="back">→ رجوع</button><b>انضم للعبة</b><span></span></div>
+  <div class="card"><label>اسمك</label><input id="nm" maxlength="20" value="${esc(P.name)}" placeholder="مثلاً: مريم">
+  <label>كود الغرفة (من تلفون المقدّم)</label><input id="cd" inputmode="numeric" maxlength="4" value="${esc(c)}" placeholder="1234" style="direction:ltr;text-align:center;font-size:28px;letter-spacing:6px">
+  <button class="btn" id="go">يلا ندخل</button><p class="muted" id="err"></p></div>`;
+  document.getElementById('back').onclick=()=>{location.href=location.pathname};
+  document.getElementById('go').onclick=()=>{
+    const nm=clean(document.getElementById('nm').value),cd=document.getElementById('cd').value.replace(/\D/g,'');
+    if(!nm)return document.getElementById('err').textContent='اكتب اسمك';
+    if(cd.length!==4)return document.getElementById('err').textContent='الكود 4 أرقام';
+    if(typeof Peer==='undefined')return document.getElementById('err').textContent='الربط مش شغال، تأكد إنه في نت وحدّث الصفحة.';
+    P.name=nm;P.code=cd;LS.set('mynashtar-name',nm);wake();connect();
+  };
+}
+function connect(){
+  P.status='عم نتصل بالمقدّم...';renderPlayer();
+  if(!P.peer||P.peer.destroyed){
+    P.peer=new Peer({debug:0});
+    P.peer.on('open',dial);
+    P.peer.on('error',e=>{if(e.type==='peer-unavailable'){P.status='ما لقينا غرفة بهالكود. تأكد من الكود وإن المقدّم فاتح.';P.st=null;renderPlayer()}else{P.status='مشكلة بالاتصال، عم نعيد المحاولة...';renderPlayer();setTimeout(connect,2500)}});
+    P.peer.on('disconnected',()=>{try{P.peer.reconnect()}catch(_){}});
+  }else if(P.peer.open)dial();
+}
+function dial(){
+  const c=P.peer.connect(PREFIX+P.code,{reliable:true});P.conn=c;
+  c.on('open',()=>{P.status='';P.retry=0;c.send({t:'hello',name:P.name,team:P.team})});
+  c.on('data',d=>{if(d&&d.t==='state'){P.st=d;renderPlayer()}});
+  c.on('close',()=>{if(P.conn!==c)return;P.status='انقطع الاتصال، عم نرجع...';renderPlayer();if(P.retry++<20)setTimeout(dial,2000)});
+}
+function pickTeam(t){P.team=t;try{P.conn.send({t:'team',team:t})}catch(e){}renderPlayer()}
+function renderPlayer(){
+  const st=P.st;
+  if(!st){app.innerHTML=`<div class="topbar"><button class="link" id="back">→ رجوع</button><span></span></div><div class="card center"><p class="status">${P.status||'...'}</p><button class="btn sec" id="re">جرّب كود تاني</button></div>`;
+    document.getElementById('back').onclick=()=>{location.href=location.pathname};document.getElementById('re').onclick=()=>joinScreen(P.code);return}
+  if(st.ev&&st.ev.id!==P.seen){if(P.seen!==null)playEv(st.ev,P.seen);P.seen=st.ev.id}
+  const warn=P.status?`<p class="status" style="color:var(--gold)">${esc(P.status)}</p>`:'';
+  if(P.team==null||(st.phase==='lobby'&&P.choosing)){
+    app.innerHTML=warn+`<h1 style="font-size:26px">أهلين ${esc(P.name)} 👋</h1><p class="sub">اختار فريقك:</p>
+    <button class="btn ta" data-t="0">${esc(st.teams[0].name)}</button><button class="btn tb" data-t="1">${esc(st.teams[1].name)}</button>`;
+    app.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{P.choosing=false;pickTeam(+b.dataset.t)});return}
+  const myT=`<span style="color:${P.team?'var(--b)':'var(--a)'}">${esc(st.teams[P.team].name)}</span>`;
+  if(st.phase==='lobby'){
+    app.innerHTML=warn+`<h1 style="font-size:26px">جاهز يا ${esc(P.name)}!</h1><p class="sub">إنت بفريق ${myT}<br>استنى المقدّم يبدأ اللعبة ⏳</p>
+    <div class="card"><div class="plist">${[0,1].map(i=>`<div><h4 style="color:${i?'var(--b)':'var(--a)'}">${esc(st.teams[i].name)}</h4>${st.pl[i].map(n=>`<span class="pill">${esc(n)}</span>`).join('')}</div>`).join('')}</div></div>
+    <button class="btn sec" id="ch">غيّر الفريق</button>`;
+    document.getElementById('ch').onclick=()=>{P.choosing=true;renderPlayer()};return}
+  if(st.phase==='over'){app.innerHTML=scoresHtml(st,P.team)+`<div class="win">${winnerText(st)}</div><p class="sub">استنوا المقدّم يبدأ لعبة جديدة</p>`;return}
+  let status='',buzz='';
+  const canBuzz=st.phase==='buzz'&&!st.buzz;
+  if(st.phase==='buzz'){
+    if(!st.buzz)status='🔔 الجرس مفتوح! اضغط بسرعة';
+    else status=st.buzz.team===P.team&&st.buzz.name===P.name?'🎤 إنت سبقت! جاوب بصوت عالي':`🔴 سبق ${st.buzz.name?esc(st.buzz.name)+' من ':''}${esc(st.teams[st.buzz.team].name)}`;
+    buzz=`<button class="buzz" id="bz" ${canBuzz?'':'disabled'}>${canBuzz?'اضغط!':'🔒'}</button>`;
+  }else if(st.phase==='play')status=st.control===P.team?'✅ الدور مع فريقك! جاوبوا بالدور':`الدور مع ${esc(st.teams[st.control].name)}… حضّروا جواب للسرقة 🤫`;
+  else if(st.phase==='steal')status=st.control===P.team?`⚡ ${esc(st.teams[1-st.control].name)} عم يحاولوا يسرقوا!`:'⚡ فرصتكم تسرقوا! اتفقوا ع جواب واحد';
+  else if(st.phase==='roundEnd')status=`🎉 ${esc(st.teams[st.award.t].name)} أخد ${st.award.amt} نقطة${st.award.why==='steal'?' (سرقة!)':''}`;
+  app.innerHTML=warn+scoresHtml(st,P.team)+`<div class="q"><span class="cat">${esc(st.q.cat)}</span>${esc(st.q.q)}</div>`
+    +`<div class="bank">نقاط الجولة: <b>${st.bank}</b></div><div class="status">${status}</div>${buzz}`
+    +(st.phase==='play'||st.phase==='steal'?strikesHtml(st.strikes):'')+boardHtml(st.q.a,false);
+  const bz=document.getElementById('bz');
+  if(bz)bz.addEventListener('pointerdown',e=>{e.preventDefault();if(bz.disabled||P.buzzed===st.rid)return;P.buzzed=st.rid;try{P.conn.send({t:'buzz',rid:st.rid})}catch(_){}bz.disabled=true;bz.textContent='⏳';snd('buzz')});
+}
+
+/* ================= تشغيل ================= */
+const jq=new URLSearchParams(location.search).get('join');
+if(jq)joinScreen(jq.replace(/\D/g,'').slice(0,4));else home();
+</script>
+</body>
+</html>

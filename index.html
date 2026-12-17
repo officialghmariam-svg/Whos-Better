@@ -329,8 +329,8 @@ const S={teams:[{name:'الفريق الأول',score:0},{name:'الفريق ا�
   round:0,phase:'lobby',q:null,rev:[],strikes:0,control:null,bank:0,buzz:null,rid:1,ev:null,award:null,players:{}};
 let net=null,code=null,netOk=false,netErr='',lastEvH=null,evN=0,seq=0;
 const HID=Math.random().toString(36).slice(2,10);
-const BROKERS=['wss://broker.hivemq.com:8884/mqtt','wss://broker.emqx.io:8084/mqtt'];
-/* اتصال عبر سيرفرين MQTT عامين بنفس الوقت: إذا واحد وقع بيكمّل التاني */
+const BROKERS=['wss://mqtt.eclipseprojects.io:443/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://broker.emqx.io:8084/mqtt'];
+/* اتصال عبر 3 سيرفرات MQTT عامة بنفس الوقت: إذا واحد وقع بيكمّلوا الباقي */
 function Net(onMsg,onStatus){
   if(typeof mqtt==='undefined')return null;
   const subs=[],cs=[];let seen=new Set();

@@ -7,7 +7,7 @@
 <title>مين الأشطر؟ — لعبة العيلة</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet">
-<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <style>
 :root{--bg1:#0b1640;--bg2:#1b2a6b;--gold:#ffc83d;--gold2:#ff9f1c;--card:#16245c;--txt:#fff;--muted:#a9b4e0;--red:#ff4d5e;--green:#2ecc71;--a:#36c5ff;--b:#ff6bd6}
@@ -318,7 +318,7 @@ function home(){
   <li>واحد بيفتح غرفة وبصير هو المقدّم: بيشوف كل الأجوبة وبيحكم.</li>
   <li>الباقي بيمسحوا الـQR أو بيفتحوا الرابط وبيختاروا فريقهم. كل تلفون بيصير جرس 🔴</li>
   <li>أول واحد بيضغط الجرس بجاوب. صح؟ فريقه بيكمّل. 3 غلطات ✖✖✖؟ الفريق التاني بيقدر يسرق النقاط بجواب واحد.</li>
-  <li>آخر جولتين النقاط ×2 و×3!</li></ol>
+  <li>الجولتين قبل الأخيرة النقاط ×2، والجولة الأخيرة ×3!</li></ol>
   <p class="muted">ما في نت عند الكل؟ المقدّم بيقدر يلعبها لحاله ع تلفون واحد ويضغط هو مين سبق.</p></div>`;
   document.getElementById('h').onclick=()=>{wake();hostInit()};
   document.getElementById('j').onclick=()=>joinScreen('');
@@ -327,8 +327,31 @@ function home(){
 /* ================= المقدّم ================= */
 const S={teams:[{name:'الفريق الأول',score:0},{name:'الفريق التاني',score:0}],rounds:6,multi:true,cats:CATS.map((_,i)=>i),
   round:0,phase:'lobby',q:null,rev:[],strikes:0,control:null,bank:0,buzz:null,rid:1,ev:null,award:null,players:{}};
-let peer=null,code=null,conns=new Set(),netOk=false,netErr='',lastEvH=null,evN=0;
-const mult=()=>!S.multi||S.rounds<3?1:S.round===S.rounds?3:S.round===S.rounds-1?2:1;
+let net=null,code=null,netOk=false,netErr='',lastEvH=null,evN=0,seq=0;
+const HID=Math.random().toString(36).slice(2,10);
+const BROKERS=['wss://broker.hivemq.com:8884/mqtt','wss://broker.emqx.io:8084/mqtt'];
+/* اتصال عبر سيرفرين MQTT عامين بنفس الوقت: إذا واحد وقع بيكمّل التاني */
+function Net(onMsg,onStatus){
+  if(typeof mqtt==='undefined')return null;
+  const subs=[],cs=[];let seen=new Set();
+  BROKERS.forEach(u=>{try{
+    const c=mqtt.connect(u,{clientId:'mf'+Math.random().toString(16).slice(2,12),reconnectPeriod:2500,connectTimeout:9000,clean:true,keepalive:30});
+    c._ok=false;
+    c.on('connect',()=>{c._ok=true;subs.forEach(t=>c.subscribe(t));onStatus&&onStatus()});
+    c.on('close',()=>{if(c._ok){c._ok=false;onStatus&&onStatus()}});
+    c.on('error',()=>{});
+    c.on('message',(t,buf)=>{let d;try{d=JSON.parse(buf.toString())}catch(e){return}
+      if(!d||typeof d!=='object')return;
+      if(d.mid){if(seen.has(d.mid))return;seen.add(d.mid);if(seen.size>400)seen=new Set([d.mid])}
+      onMsg(t,d)});
+    cs.push(c)}catch(e){}});
+  return {sub(t){subs.push(t);cs.forEach(c=>c._ok&&c.subscribe(t))},
+    pub(t,d,retain){const m=typeof d==='string'?d:JSON.stringify(d);cs.forEach(c=>{if(c._ok)try{c.publish(t,m,{retain:!!retain,qos:0})}catch(e){}})},
+    ok(){return cs.some(c=>c._ok)}};
+}
+const topic=c=>PREFIX+c;
+const mid=()=>Math.random().toString(36).slice(2,12);
+const mult=()=>!S.multi?1:S.round===S.rounds?3:S.round>=S.rounds-2?2:1;
 function ev(type,extra){S.ev=Object.assign({id:++evN,type},extra||{})}
 
 function hostInit(){
@@ -337,33 +360,29 @@ function hostInit(){
   startNet();renderHost();
 }
 function startNet(){
-  if(typeof Peer==='undefined'){netErr='مكتبة الربط ما اشتغلت (في نت؟). بتقدروا تلعبوا ع تلفون واحد.';return}
   code=String(Math.floor(1000+Math.random()*9000));
-  try{peer=new Peer(PREFIX+code,{debug:0})}catch(e){netErr='الربط ما اشتغل.';return}
-  peer.on('open',()=>{netOk=true;netErr='';updLobby()});
-  peer.on('error',e=>{
-    if(e.type==='unavailable-id'){try{peer.destroy()}catch(_){}startNet();return}
-    if(!netOk){netErr='الربط مش شغال هلأ ('+esc(e.type)+'). جرّبوا تحدّثوا الصفحة، أو العبوا ع تلفون واحد.';updLobby()}
-  });
-  peer.on('disconnected',()=>{try{peer.reconnect()}catch(_){}});
-  peer.on('connection',c=>{
-    c.on('open',()=>{conns.add(c);send(c)});
-    c.on('data',d=>onMsg(c,d));
-    c.on('close',()=>{conns.delete(c);delete S.players[c.peer];refresh()});
-  });
+  net=Net((t,d)=>onMsg(d),()=>{const was=netOk;netOk=net.ok();if(netOk&&!was)broadcast();if(S.phase==='lobby')updLobby();else renderHost()});
+  if(!net){netErr='الربط ما اشتغل (في نت؟). بتقدروا تلعبوا ع تلفون واحد.';return}
+  net.sub(topic(code)+'/up');
+  setTimeout(()=>{if(!netOk){netErr='ما قدرنا نفتح الغرفة. تأكدوا من النت وحدّثوا الصفحة، أو العبوا ع تلفون واحد.';if(S.phase==='lobby')updLobby()}},12000);
+  setInterval(()=>{const now=Date.now();let ch=false;
+    for(const k in S.players)if(now-S.players[k].seen>30000){delete S.players[k];ch=true}
+    if(ch)refresh();else broadcast()},6000);
 }
 function pub(){
   const pl=[[],[]];Object.values(S.players).forEach(p=>{if(p.team===0||p.team===1)pl[p.team].push(p.name)});
-  return {t:'state',phase:S.phase,teams:S.teams,round:S.round,rounds:S.rounds,mult:mult(),strikes:S.strikes,control:S.control,bank:S.bank,buzz:S.buzz,rid:S.rid,ev:S.ev,award:S.award,pl,
+  return {t:'state',hid:HID,ts:Date.now(),phase:S.phase,teams:S.teams,round:S.round,rounds:S.rounds,mult:mult(),strikes:S.strikes,control:S.control,bank:S.bank,buzz:S.buzz,rid:S.rid,ev:S.ev,award:S.award,pl,
     q:S.q?{q:S.q.q,cat:S.q.cat,a:S.q.a.map((x,i)=>S.rev[i]?{t:x.t,p:x.p}:null)}:null};
 }
-function send(c){try{if(c.open)c.send(pub())}catch(e){}}
-function broadcast(){conns.forEach(send)}
+function broadcast(){if(!net||!netOk)return;const p=pub();p.seq=++seq;net.pub(topic(code)+'/state',p,true)}
+const playerCount=()=>Object.keys(S.players).length;
 function refresh(){if(S.phase==='lobby')updLobby();else renderHost();broadcast()}
-function onMsg(c,d){
-  if(!d||typeof d!=='object')return;
-  if(d.t==='hello'){S.players[c.peer]={name:clean(d.name)||'لاعب',team:(d.team===0||d.team===1)?d.team:null};refresh();return}
-  const p=S.players[c.peer];if(!p)return;
+function onMsg(d){
+  const id=clean(d.pid,24);if(!id)return;
+  const p=S.players[id];
+  if(d.t==='hello'){const name=clean(d.name)||'لاعب',team=(d.team===0||d.team===1)?d.team:null;
+    if(!p||p.name!==name||p.team!==team){S.players[id]={name,team,seen:Date.now()};refresh()}else{p.seen=Date.now()}return}
+  if(!p)return;p.seen=Date.now();
   if(d.t==='team'&&(d.team===0||d.team===1)){p.team=d.team;refresh();return}
   if(d.t==='buzz'&&S.phase==='buzz'&&!S.buzz&&d.rid===S.rid&&(p.team===0||p.team===1)){S.buzz={team:p.team,name:p.name};ev('buzz');renderHost();broadcast()}
 }
@@ -375,7 +394,7 @@ function renderLobby(){
   <div class="card"><div class="row"><div><label>اسم الفريق الأول</label><input id="t0" maxlength="20" value="${esc(S.teams[0].name)}"></div>
   <div><label>اسم الفريق التاني</label><input id="t1" maxlength="20" value="${esc(S.teams[1].name)}"></div></div>
   <div class="row"><div><label>عدد الجولات</label><select id="rounds">${[3,4,5,6,7,8,10,12].map(n=>`<option ${n===S.rounds?'selected':''}>${n}</option>`).join('')}</select></div>
-  <div><label>آخر جولتين ×2 و×3</label><select id="multi"><option value="1" ${S.multi?'selected':''}>أيوه</option><option value="0" ${!S.multi?'selected':''}>لا</option></select></div></div></div>
+  <div><label>مضاعفة النقاط بالآخر (×2 ×2 ×3)</label><select id="multi"><option value="1" ${S.multi?'selected':''}>أيوه</option><option value="0" ${!S.multi?'selected':''}>لا</option></select></div></div></div>
   <div class="card"><div class="topbar"><b>التصنيفات</b><button class="link" id="all">الكل / ولا شي</button></div><div class="chips" id="cats"></div>
   <p class="muted" id="qcount"></p></div>
   <div class="card"><b>اللاعبين</b><div class="plist" id="pl"></div><p class="muted" id="wt"></p></div>
@@ -391,7 +410,7 @@ function renderLobby(){
   document.getElementById('rounds').onchange=e=>S.rounds=+e.target.value;
   document.getElementById('multi').onchange=e=>S.multi=e.target.value==='1';
   document.getElementById('start').onclick=startGame;
-  document.getElementById('back').onclick=()=>{if(confirm('أكيد؟ الغرفة رح تتسكّر.')){try{peer&&peer.destroy()}catch(e){}location.href=location.pathname}};
+  document.getElementById('back').onclick=()=>{if(confirm('أكيد؟ الغرفة رح تتسكّر.')){try{net&&net.pub(topic(code)+'/state','',true)}catch(e){}location.href=location.pathname}};
   drawCats();updLobby();
 }
 function joinUrl(){return location.origin+location.pathname+'?join='+code}
@@ -479,7 +498,7 @@ function renderHost(){
   else if(S.phase==='steal'){status=`⚡ فرصة سرقة لـ <b>${T(1-S.control)}</b>: جواب واحد بس!<br><span class="muted">صح؟ اضغطه باللوحة.</span>`;btns=`<button class="btn red" id="x">✖ السرقة فشلت</button>`}
   else if(S.phase==='roundEnd'){const a=S.award;status=`🎉 <b>${T(a.t)}</b> أخد <b>${a.amt}</b> نقطة${a.why==='steal'?' (سرقة!)':''}`;
     btns=`${S.rev.every(Boolean)?'':'<button class="btn sec" id="rest">👁 اكشف باقي الأجوبة</button>'}<button class="btn" id="next">${S.round>=S.rounds?'🏆 النتيجة النهائية':'▶ السؤال الجاي'}</button>`}
-  app.innerHTML=`<div class="topbar"><span class="muted"><span class="dot ${netOk?'ok':''}"></span>${netOk?'كود '+code+' · '+conns.size+' تلفون':'تلفون واحد'}</span><button class="link" id="end">إنهاء اللعبة</button></div>`
+  app.innerHTML=`<div class="topbar"><span class="muted"><span class="dot ${netOk?'ok':''}"></span>${netOk?'كود '+code+' · '+playerCount()+' لاعب':'تلفون واحد'}</span><button class="link" id="end">إنهاء اللعبة</button></div>`
    +scoresHtml(st)+`<div class="q"><span class="cat">${esc(S.q.cat)}</span>${esc(S.q.q)}</div>`
    +`<div class="bank">نقاط الجولة: <b>${S.bank}</b>${mult()>1?' (النقاط ×'+mult()+')':''}</div>`
    +`<div class="status">${status}</div>`+boardHtml(S.q.a,true)+(S.phase==='play'||S.phase==='steal'?strikesHtml(S.strikes):'')+btns
@@ -495,7 +514,8 @@ function renderHost(){
 }
 
 /* ================= اللاعب ================= */
-const P={name:LS.get('mynashtar-name',''),team:null,st:null,conn:null,peer:null,code:'',status:'',seen:null,buzzed:0,retry:0};
+const P={name:LS.get('mynashtar-name',''),team:null,st:null,net:null,code:'',status:'',seen:null,buzzed:0,hb:null,last:{hid:null,seq:0},
+  pid:(()=>{let x;try{x=sessionStorage.getItem('mf-pid')}catch(e){}if(!x){x=mid()+mid();try{sessionStorage.setItem('mf-pid',x)}catch(e){}}return x})()};
 function joinScreen(c){
   app.innerHTML=`<div class="topbar"><button class="link" id="back">→ رجوع</button><b>انضم للعبة</b><span></span></div>
   <div class="card"><label>اسمك</label><input id="nm" maxlength="20" value="${esc(P.name)}" placeholder="مثلاً: مريم">
@@ -506,26 +526,26 @@ function joinScreen(c){
     const nm=clean(document.getElementById('nm').value),cd=document.getElementById('cd').value.replace(/\D/g,'');
     if(!nm)return document.getElementById('err').textContent='اكتب اسمك';
     if(cd.length!==4)return document.getElementById('err').textContent='الكود 4 أرقام';
-    if(typeof Peer==='undefined')return document.getElementById('err').textContent='الربط مش شغال، تأكد إنه في نت وحدّث الصفحة.';
+    if(typeof mqtt==='undefined')return document.getElementById('err').textContent='الربط مش شغال، تأكد إنه في نت وحدّث الصفحة.';
     P.name=nm;P.code=cd;LS.set('mynashtar-name',nm);wake();connect();
   };
 }
+function up(d){if(P.net)P.net.pub(topic(P.code)+'/up',Object.assign({pid:P.pid,mid:mid()},d))}
+function hello(){up({t:'hello',name:P.name,team:P.team})}
 function connect(){
-  P.status='عم نتصل بالمقدّم...';renderPlayer();
-  if(!P.peer||P.peer.destroyed){
-    P.peer=new Peer({debug:0});
-    P.peer.on('open',dial);
-    P.peer.on('error',e=>{if(e.type==='peer-unavailable'){P.status='ما لقينا غرفة بهالكود. تأكد من الكود وإن المقدّم فاتح.';P.st=null;renderPlayer()}else{P.status='مشكلة بالاتصال، عم نعيد المحاولة...';renderPlayer();setTimeout(connect,2500)}});
-    P.peer.on('disconnected',()=>{try{P.peer.reconnect()}catch(_){}});
-  }else if(P.peer.open)dial();
+  P.status='عم نتصل...';renderPlayer();
+  P.net=Net((t,d)=>{
+    if(d.t!=='state')return;
+    if(Date.now()-(d.ts||0)>120000)return; // غرفة قديمة مسكّرة
+    if(d.hid===P.last.hid&&d.seq<=P.last.seq)return;
+    P.last={hid:d.hid,seq:d.seq};P.status='';P.st=d;renderPlayer();
+  },()=>{if(P.net.ok()){hello();if(!P.st)P.status='عم ندوّر ع الغرفة...';else P.status=''}else P.status='انقطع النت، عم نرجع...';renderPlayer()});
+  if(!P.net){P.status='الربط مش شغال، حدّث الصفحة.';return renderPlayer()}
+  P.net.sub(topic(P.code)+'/state');
+  clearInterval(P.hb);P.hb=setInterval(hello,8000);
+  setTimeout(()=>{if(!P.st){P.status='ما لقينا غرفة بهالكود. تأكد من الكود وإن المقدّم فاتح الصفحة.';renderPlayer()}},12000);
 }
-function dial(){
-  const c=P.peer.connect(PREFIX+P.code,{reliable:true});P.conn=c;
-  c.on('open',()=>{P.status='';P.retry=0;c.send({t:'hello',name:P.name,team:P.team})});
-  c.on('data',d=>{if(d&&d.t==='state'){P.st=d;renderPlayer()}});
-  c.on('close',()=>{if(P.conn!==c)return;P.status='انقطع الاتصال، عم نرجع...';renderPlayer();if(P.retry++<20)setTimeout(dial,2000)});
-}
-function pickTeam(t){P.team=t;try{P.conn.send({t:'team',team:t})}catch(e){}renderPlayer()}
+function pickTeam(t){P.team=t;up({t:'team',team:t});renderPlayer()}
 function renderPlayer(){
   const st=P.st;
   if(!st){app.innerHTML=`<div class="topbar"><button class="link" id="back">→ رجوع</button><span></span></div><div class="card center"><p class="status">${P.status||'...'}</p><button class="btn sec" id="re">جرّب كود تاني</button></div>`;
@@ -556,7 +576,7 @@ function renderPlayer(){
     +`<div class="bank">نقاط الجولة: <b>${st.bank}</b></div><div class="status">${status}</div>${buzz}`
     +(st.phase==='play'||st.phase==='steal'?strikesHtml(st.strikes):'')+boardHtml(st.q.a,false);
   const bz=document.getElementById('bz');
-  if(bz)bz.addEventListener('pointerdown',e=>{e.preventDefault();if(bz.disabled||P.buzzed===st.rid)return;P.buzzed=st.rid;try{P.conn.send({t:'buzz',rid:st.rid})}catch(_){}bz.disabled=true;bz.textContent='⏳';snd('buzz')});
+  if(bz)bz.addEventListener('pointerdown',e=>{e.preventDefault();if(bz.disabled||P.buzzed===st.rid)return;P.buzzed=st.rid;up({t:'buzz',rid:st.rid});bz.disabled=true;bz.textContent='⏳';snd('buzz')});
 }
 
 /* ================= تشغيل ================= */

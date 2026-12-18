@@ -55,6 +55,31 @@ input,select{width:100%;font:inherit;font-size:18px;padding:12px;border-radius:1
 .slot.rev .num{background:#2a1a00;color:var(--gold)}
 .slot.ph .t{text-align:center;font-size:24px;opacity:.5}
 @keyframes flip{0%{transform:rotateX(90deg)}100%{transform:rotateX(0)}}
+.intro{position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:radial-gradient(circle at 50% 40%,#2b47c2,#0b1640 75%);animation:introOut .4s 3.5s forwards;overflow:hidden}
+.intro::before{content:"";position:absolute;inset:-50%;background:repeating-conic-gradient(from 0deg,#ffffff0d 0 10deg,transparent 10deg 20deg);animation:spin 6s linear infinite}
+.intro>*{position:relative}
+.intro .rt{font-size:46px;font-weight:900;color:var(--gold);text-shadow:0 4px 0 #a15c00;animation:zoomIn .6s cubic-bezier(.2,1.6,.4,1) both}
+.intro .rs{font-size:18px;color:#dfe4ff;animation:fadeUp .5s .3s both}
+.intro .mb{font-size:30px;font-weight:900;background:var(--red);color:#fff;border-radius:999px;padding:4px 22px;animation:zoomIn .5s .5s cubic-bezier(.2,1.6,.4,1) both,pulse .6s 1.1s 4}
+.intro .cd{height:150px;width:150px;position:relative}
+.intro .cd span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:130px;font-weight:900;color:#fff;opacity:0;text-shadow:0 0 30px var(--gold)}
+.intro .cd span:nth-child(1){animation:count .8s 1.0s}
+.intro .cd span:nth-child(2){animation:count .8s 1.8s}
+.intro .cd span:nth-child(3){animation:count .8s 2.6s}
+.intro .cd span:nth-child(4){animation:bell .7s 3.25s both;font-size:110px}
+@keyframes zoomIn{0%{transform:scale(0);opacity:0}100%{transform:scale(1);opacity:1}}
+@keyframes fadeUp{0%{transform:translateY(20px);opacity:0}100%{transform:none;opacity:1}}
+@keyframes pulse{50%{transform:scale(1.15)}}
+@keyframes count{0%{transform:scale(2.4);opacity:0}25%{transform:scale(1);opacity:1}75%{opacity:1}100%{transform:scale(.6);opacity:0}}
+@keyframes bell{0%{transform:scale(0) rotate(0);opacity:0}40%{transform:scale(1.2) rotate(-20deg);opacity:1}60%{transform:rotate(20deg)}80%{transform:rotate(-10deg)}100%{transform:scale(1) rotate(0);opacity:1}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes introOut{to{opacity:0;visibility:hidden}}
+.q.hide{border-style:dashed;color:#cfd6ff;font-size:19px}
+.q.hide .lock{display:block;font-size:38px;animation:pulse 1.2s infinite}
+.q.open{animation:qOpen .6s cubic-bezier(.2,1.5,.4,1)}
+@keyframes qOpen{0%{transform:scale(.3) rotateX(80deg);opacity:0}100%{transform:none;opacity:1}}
+.buzz.live{animation:zoomIn .45s cubic-bezier(.2,1.6,.4,1),glow 1s .45s infinite}
+@keyframes glow{50%{box-shadow:0 10px 0 #7a0a16,0 0 70px #ff4d5ecc}}
 .strikes{display:flex;justify-content:center;gap:8px;min-height:40px;margin:6px 0}
 .x{width:40px;height:40px;border-radius:10px;background:#3a1020;color:#5c2030;font-size:28px;font-weight:900;display:flex;align-items:center;justify-content:center;border:2px solid #5c2030}
 .x.on{background:var(--red);color:#fff;border-color:#fff}
@@ -295,9 +320,14 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const clean=(s,n=20)=>String(s??'').replace(/[\u0000-\u001f]/g,'').trim().slice(0,n);
 const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 let actx=null;
+addEventListener('pointerdown',()=>{try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(actx.state!=='running')actx.resume()}catch(e){}},{passive:true});
+function tone(f,t,d,type,vol,f2){const o=actx.createOscillator(),g=actx.createGain();o.type=type||'triangle';o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+d);g.gain.setValueAtTime(vol||.25,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(actx.destination);o.start(t);o.stop(t+d)}
 function snd(type){
   try{
     actx=actx||new (window.AudioContext||window.webkitAudioContext)();
+    const t0=actx.currentTime;
+    if(type==='intro'){tone(180,t0,.5,'sawtooth',.12,900);tone(523,t0+.15,.25);tone(659,t0+.3,.25);[1.0,1.8,2.6].forEach(x=>{tone(740,t0+x,.12,'square',.12);tone(370,t0+x,.2,'triangle',.2)});return}
+    if(type==='open'){[[1318,0],[1568,.12],[2093,.24]].forEach(([f,x])=>tone(f,t0+x,.6,'sine',.22));try{navigator.vibrate&&navigator.vibrate([60,40,60])}catch(e){}return}
     const seq={reveal:[[880,.08],[1320,.18]],strike:[[150,.5]],buzz:[[620,.12],[620,.12]],award:[[660,.1],[880,.1],[1100,.25]],win:[[523,.15],[659,.15],[784,.15],[1046,.4]]}[type]||[[440,.1]];
     let t=actx.currentTime;
     for(const [f,d] of seq){const o=actx.createOscillator(),g=actx.createGain();o.type=type==='strike'?'sawtooth':'triangle';o.frequency.value=f;g.gain.setValueAtTime(.25,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(actx.destination);o.start(t);o.stop(t+d);t+=d*.9}
@@ -307,7 +337,9 @@ function snd(type){
 function bigX(n){fx.innerHTML='<div class="big-x"><span>'+'✖'.repeat(Math.max(1,Math.min(3,n||1)))+'</span></div>';setTimeout(()=>fx.innerHTML='',950)}
 function confetti(){const cols=['#ffc83d','#36c5ff','#ff6bd6','#2ecc71','#ff4d5e'];for(let i=0;i<70;i++){const d=document.createElement('div');d.className='conf';d.style.left=Math.random()*100+'vw';d.style.background=cols[i%5];d.style.animationDuration=(2+Math.random()*2)+'s';d.style.animationDelay=Math.random()*.8+'s';document.body.appendChild(d);setTimeout(()=>d.remove(),5000)}}
 async function wake(){try{if(navigator.wakeLock)await navigator.wakeLock.request('screen')}catch(e){}}
-function playEv(ev,seen){if(!ev||ev.id===seen)return;snd(ev.type);if(ev.type==='strike')bigX(ev.n);if(ev.type==='win')confetti()}
+function showIntro(e){fx.innerHTML=`<div class="intro"><div class="rt">الجولة ${+e.round}</div><div class="rs">من ${+e.rounds} · ${esc(e.cat||'')}</div>${e.mult>1?`<div class="mb">النقاط ×${+e.mult}!</div>`:''}<div class="cd"><span>3</span><span>2</span><span>1</span><span>🔔</span></div></div>`;
+  clearTimeout(showIntro.t);showIntro.t=setTimeout(()=>{if(fx.querySelector('.intro'))fx.innerHTML=''},4000)}
+function playEv(ev,seen){if(!ev||ev.id===seen)return;if(ev.type==='intro')showIntro(ev);snd(ev.type);if(ev.type==='strike')bigX(ev.n);if(ev.type==='win')confetti()}
 
 /* ================= الشاشة الرئيسية ================= */
 function home(){
@@ -317,7 +349,7 @@ function home(){
   <div class="card"><b>كيف بتنلعب؟</b><ol class="how">
   <li>واحد بيفتح غرفة وبصير هو المقدّم: بيشوف كل الأجوبة وبيحكم.</li>
   <li>الباقي بيمسحوا الـQR أو بيفتحوا الرابط وبيختاروا فريقهم. كل تلفون بيصير جرس 🔴</li>
-  <li>أول واحد بيضغط الجرس بجاوب. صح؟ فريقه بيكمّل. 3 غلطات ✖✖✖؟ الفريق التاني بيقدر يسرق النقاط بجواب واحد.</li>
+  <li>كل جولة بتبلش بعدّ 3-2-1 وبعدين بيطلع الجرس. أول واحد بيضغطه بينفتح السؤال وبجاوب. صح؟ فريقه بيكمّل. 3 غلطات ✖✖✖؟ الفريق التاني بيقدر يسرق النقاط بجواب واحد.</li>
   <li>الجولتين قبل الأخيرة النقاط ×2، والجولة الأخيرة ×3!</li></ol>
   <p class="muted">ما في نت عند الكل؟ المقدّم بيقدر يلعبها لحاله ع تلفون واحد ويضغط هو مين سبق.</p></div>`;
   document.getElementById('h').onclick=()=>{wake();hostInit()};
@@ -372,8 +404,9 @@ function startNet(){
 function pub(){
   const pl=[[],[]];Object.values(S.players).forEach(p=>{if(p.team===0||p.team===1)pl[p.team].push(p.name)});
   return {t:'state',hid:HID,ts:Date.now(),phase:S.phase,teams:S.teams,round:S.round,rounds:S.rounds,mult:mult(),strikes:S.strikes,control:S.control,bank:S.bank,buzz:S.buzz,rid:S.rid,ev:S.ev,award:S.award,pl,
-    q:S.q?{q:S.q.q,cat:S.q.cat,a:S.q.a.map((x,i)=>S.rev[i]?{t:x.t,p:x.p}:null)}:null};
+    q:S.q?{q:qHidden()?null:S.q.q,cat:S.q.cat,a:S.q.a.map((x,i)=>S.rev[i]?{t:x.t,p:x.p}:null)}:null};
 }
+const qHidden=()=>S.phase==='intro'||(S.phase==='buzz'&&!S.buzz);
 function broadcast(){if(!net||!netOk)return;const p=pub();p.seq=++seq;net.pub(topic(code)+'/state',p,true)}
 const playerCount=()=>Object.keys(S.players).length;
 function refresh(){if(S.phase==='lobby')updLobby();else renderHost();broadcast()}
@@ -441,15 +474,18 @@ function pickQ(){
   return {q:q.q,a:q.a,cat:CATS[ci].emoji+' '+CATS[ci].name};
 }
 function startGame(){saveSetup();S.teams.forEach(t=>t.score=0);S.round=0;wake();nextRound()}
-function newQ(){S.q=pickQ();S.rev=S.q.a.map(()=>false);S.strikes=0;S.control=null;S.bank=0;S.buzz=null;S.rid++;S.award=null;S.phase='buzz'}
+function newQ(){S.q=pickQ();S.rev=S.q.a.map(()=>false);S.strikes=0;S.control=null;S.bank=0;S.buzz=null;S.rid++;S.award=null;S.phase='intro';
+  ev('intro',{round:S.round,rounds:S.rounds,mult:mult(),cat:S.q.cat});
+  const rid=S.rid;setTimeout(()=>{if(S.phase==='intro'&&S.rid===rid){S.phase='buzz';ev('open');done()}},3700)}
 function nextRound(){
   if(S.round>=S.rounds){S.phase='over';ev('win');renderHost();broadcast();return}
-  S.round++;newQ();ev('round');renderHost();broadcast();
+  S.round++;newQ();renderHost();broadcast();
 }
 function award(t,why){S.teams[t].score+=S.bank;S.award={t,amt:S.bank,why};S.bank=0;S.phase='roundEnd';ev('award')}
 function reveal(i){
   if(S.rev[i])return;
   if(S.phase==='roundEnd'||S.phase==='over'){S.rev[i]=true;ev('reveal');return done()}
+  if(S.phase==='intro')return;
   if(S.phase==='buzz'&&!S.buzz){alert('حدد أول مين سبق (الأزرار تحت).');return}
   S.rev[i]=true;S.bank+=S.q.a[i].p*mult();ev('reveal');
   if(S.phase==='buzz'){S.control=S.buzz.team;S.phase='play'}
@@ -474,6 +510,12 @@ function boardHtml(a,host){
     return x?`<div class="slot rev"><span class="num">${i+1}</span><span class="t">${esc(x.t)}</span><span class="p">${x.p}</span></div>`:`<div class="slot ph"><span class="num">${i+1}</span><span class="t">؟</span></div>`;
   }).join('')}</div>`;
 }
+function qHtml(q,openKey,store){
+  if(q.q==null)return `<div class="q hide"><span class="cat">${esc(q.cat)}</span><span class="lock">🔒</span>السؤال مخفي… أول واحد بيضغط الجرس بيفتحه!</div>`;
+  const anim=store.k!==openKey;store.k=openKey;
+  return `<div class="q ${anim?'open':''}"><span class="cat">${esc(q.cat)}</span>${esc(q.q)}</div>`;
+}
+const qAnimH={},qAnimP={};
 function strikesHtml(n){return `<div class="strikes">${[1,2,3].map(i=>`<div class="x ${i<=n?'on':''}">✖</div>`).join('')}</div>`}
 function winnerText(st){const [a,b]=st.teams;return a.score===b.score?'تعادل! 🤝':'🏆 فاز '+esc(a.score>b.score?a.name:b.name)+'!'}
 
@@ -489,9 +531,10 @@ function renderHost(){
     return;
   }
   let status='',btns='';
-  if(S.phase==='buzz'){
-    if(!S.buzz){status='🔔 الجرس مفتوح! أول واحد بيضغط بجاوب';
-      btns=`<p class="muted center">أو حدد إنت مين سبق:</p><div class="row"><button class="btn ta" data-b="0">${T(0)}</button><button class="btn tb" data-b="1">${T(1)}</button></div><button class="btn sec" id="skip">🔄 غيّر السؤال</button>`}
+  if(S.phase==='intro'){status='🥁 استعدوا… الجرس جاي!'}
+  else if(S.phase==='buzz'){
+    if(!S.buzz){status='🔔 الجرس مفتوح! أول واحد بيضغط بيفتح السؤال وبجاوب';
+      btns=`<p class="muted center">أو حدد إنت مين سبق (بينفتح السؤال):</p><div class="row"><button class="btn ta" data-b="0">${T(0)}</button><button class="btn tb" data-b="1">${T(1)}</button></div><button class="btn sec" id="skip">🔄 غيّر السؤال</button>`}
     else{status=`🔴 سبق ${S.buzz.name?'<b>'+esc(S.buzz.name)+'</b> من ':''}<b>${T(S.buzz.team)}</b><br><span class="muted">الجواب صح؟ اضغط عليه باللوحة. غلط؟ اضغط ✖</span>`;
       btns=`<button class="btn red" id="x">✖ جواب غلط</button><button class="btn sec" id="reopen">🔁 افتح الجرس من جديد</button>`}
   }else if(S.phase==='play'){status=`الدور مع <b>${T(S.control)}</b> — كل واحد بالدور بجاوب`;btns=`<button class="btn red" id="x">✖ جواب غلط</button>`}
@@ -499,14 +542,14 @@ function renderHost(){
   else if(S.phase==='roundEnd'){const a=S.award;status=`🎉 <b>${T(a.t)}</b> أخد <b>${a.amt}</b> نقطة${a.why==='steal'?' (سرقة!)':''}`;
     btns=`${S.rev.every(Boolean)?'':'<button class="btn sec" id="rest">👁 اكشف باقي الأجوبة</button>'}<button class="btn" id="next">${S.round>=S.rounds?'🏆 النتيجة النهائية':'▶ السؤال الجاي'}</button>`}
   app.innerHTML=`<div class="topbar"><span class="muted"><span class="dot ${netOk?'ok':''}"></span>${netOk?'كود '+code+' · '+playerCount()+' لاعب':'تلفون واحد'}</span><button class="link" id="end">إنهاء اللعبة</button></div>`
-   +scoresHtml(st)+`<div class="q"><span class="cat">${esc(S.q.cat)}</span>${esc(S.q.q)}</div>`
+   +scoresHtml(st)+qHtml(st.q,S.rid,qAnimH)
    +`<div class="bank">نقاط الجولة: <b>${S.bank}</b>${mult()>1?' (النقاط ×'+mult()+')':''}</div>`
    +`<div class="status">${status}</div>`+boardHtml(S.q.a,true)+(S.phase==='play'||S.phase==='steal'?strikesHtml(S.strikes):'')+btns
    +`<p class="muted center">إنت المقدّم: الأجوبة الباهتة مخفية عن اللاعبين. اضغط ع أي جواب لتكشفه.</p>`;
   app.querySelectorAll('.slot').forEach(s=>s.onclick=()=>reveal(+s.dataset.i));
   app.querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>{S.buzz={team:+b.dataset.b,name:null};ev('buzz');done()});
   const on=(id,f)=>{const e=document.getElementById(id);if(e)e.onclick=f};
-  on('x',strike);on('skip',()=>{newQ();ev('round');done()});
+  on('x',strike);on('skip',()=>{newQ();done()});
   on('reopen',()=>{S.buzz=null;S.rid++;done()});
   on('rest',()=>{S.rev=S.rev.map(()=>true);ev('reveal');done()});
   on('next',nextRound);
@@ -550,7 +593,8 @@ function renderPlayer(){
   const st=P.st;
   if(!st){app.innerHTML=`<div class="topbar"><button class="link" id="back">→ رجوع</button><span></span></div><div class="card center"><p class="status">${P.status||'...'}</p><button class="btn sec" id="re">جرّب كود تاني</button></div>`;
     document.getElementById('back').onclick=()=>{location.href=location.pathname};document.getElementById('re').onclick=()=>joinScreen(P.code);return}
-  if(st.ev&&st.ev.id!==P.seen){if(P.seen!==null)playEv(st.ev,P.seen);P.seen=st.ev.id}
+  if(P.seen===null)P.seen=st.ev?st.ev.id:0;
+  else if(st.ev&&st.ev.id!==P.seen){playEv(st.ev,P.seen);P.seen=st.ev.id}
   const warn=P.status?`<p class="status" style="color:var(--gold)">${esc(P.status)}</p>`:'';
   if(P.team==null||(st.phase==='lobby'&&P.choosing)){
     app.innerHTML=warn+`<h1 style="font-size:26px">أهلين ${esc(P.name)} 👋</h1><p class="sub">اختار فريقك:</p>
@@ -565,15 +609,16 @@ function renderPlayer(){
   if(st.phase==='over'){app.innerHTML=scoresHtml(st,P.team)+`<div class="win">${winnerText(st)}</div><p class="sub">استنوا المقدّم يبدأ لعبة جديدة</p>`;return}
   let status='',buzz='';
   const canBuzz=st.phase==='buzz'&&!st.buzz;
-  if(st.phase==='buzz'){
+  if(st.phase==='intro')status='🥁 استعدوا…';
+  else if(st.phase==='buzz'){
     if(!st.buzz)status='🔔 الجرس مفتوح! اضغط بسرعة';
     else status=st.buzz.team===P.team&&st.buzz.name===P.name?'🎤 إنت سبقت! جاوب بصوت عالي':`🔴 سبق ${st.buzz.name?esc(st.buzz.name)+' من ':''}${esc(st.teams[st.buzz.team].name)}`;
-    buzz=`<button class="buzz" id="bz" ${canBuzz?'':'disabled'}>${canBuzz?'اضغط!':'🔒'}</button>`;
+    buzz=`<button class="buzz ${canBuzz?'live':''}" id="bz" ${canBuzz?'':'disabled'}>${canBuzz?'اضغط!':'🔒'}</button>`;
   }else if(st.phase==='play')status=st.control===P.team?'✅ الدور مع فريقك! جاوبوا بالدور':`الدور مع ${esc(st.teams[st.control].name)}… حضّروا جواب للسرقة 🤫`;
   else if(st.phase==='steal')status=st.control===P.team?`⚡ ${esc(st.teams[1-st.control].name)} عم يحاولوا يسرقوا!`:'⚡ فرصتكم تسرقوا! اتفقوا ع جواب واحد';
   else if(st.phase==='roundEnd')status=`🎉 ${esc(st.teams[st.award.t].name)} أخد ${st.award.amt} نقطة${st.award.why==='steal'?' (سرقة!)':''}`;
-  app.innerHTML=warn+scoresHtml(st,P.team)+`<div class="q"><span class="cat">${esc(st.q.cat)}</span>${esc(st.q.q)}</div>`
-    +`<div class="bank">نقاط الجولة: <b>${st.bank}</b></div><div class="status">${status}</div>${buzz}`
+  app.innerHTML=warn+scoresHtml(st,P.team)+qHtml(st.q,st.rid,qAnimP)
+    +`<div class="status">${status}</div>${buzz}<div class="bank">نقاط الجولة: <b>${st.bank}</b></div>`
     +(st.phase==='play'||st.phase==='steal'?strikesHtml(st.strikes):'')+boardHtml(st.q.a,false);
   const bz=document.getElementById('bz');
   if(bz)bz.addEventListener('pointerdown',e=>{e.preventDefault();if(bz.disabled||P.buzzed===st.rid)return;P.buzzed=st.rid;up({t:'buzz',rid:st.rid});bz.disabled=true;bz.textContent='⏳';snd('buzz')});

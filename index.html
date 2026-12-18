@@ -419,13 +419,13 @@ async function fbInit(){
   fuid=r.user.uid;fdb=firebase.database();
 }
 async function startFb(resumeCode){
-  try{await fbInit()}catch(e){netErr='ما قدرنا نتصل بـ Firebase. تأكدوا من النت وحدّثوا الصفحة.';return refreshView()}
+  try{await fbInit()}catch(e){netErr='ما قدرنا نتصل بـ Firebase. تأكدوا من النت وحدّثوا الصفحة. ('+esc((e&&(e.code||e.message))||'?')+')';return refreshView()}
   code=null;
   for(let i=0;i<8&&!code;i++){
     const c=resumeCode||String(Math.floor(1000+Math.random()*9000));resumeCode=null;
-    try{await fdb.ref('rooms/'+c+'/meta').set({host:fuid,at:TS()});code=c}catch(e){}
+    try{await fdb.ref('rooms/'+c+'/meta').set({host:fuid,at:TS()});code=c}catch(e){netErr='('+esc(e&&(e.code||e.message))+')'}
   }
-  if(!code){netErr='ما قدرنا نفتح غرفة. تأكدوا إن قواعد Firebase منشورة.';return refreshView()}
+  if(!code){netErr='ما قدرنا نفتح غرفة. تأكدوا إن قواعد Firebase منشورة. '+netErr;return refreshView()}
   roomRef=fdb.ref('rooms/'+code);
   fdb.ref('.info/connected').on('value',sn=>{netOk=!!sn.val();if(netOk)broadcast();refreshView()});
   roomRef.child('players').on('value',sn=>{
@@ -657,7 +657,7 @@ function up(d){
 function hello(){up({t:'hello',name:P.name,team:P.team})}
 async function connectFb(){
   P.status='عم نتصل...';P.st=null;renderPlayer();
-  try{await fbInit()}catch(e){P.status='ما قدرنا نتصل. تأكد من النت وحدّث الصفحة.';return renderPlayer()}
+  try{await fbInit()}catch(e){P.status='ما قدرنا نتصل. تأكد من النت وحدّث الصفحة. ('+((e&&(e.code||e.message))||'?')+')';return renderPlayer()}
   P.room=fdb.ref('rooms/'+P.code);
   let meta;try{meta=await P.room.child('meta').once('value')}catch(e){}
   if(!meta||!meta.exists()){P.status='ما لقينا غرفة بهالكود. تأكد من الكود وإن المقدّم فاتح الصفحة.';return renderPlayer()}

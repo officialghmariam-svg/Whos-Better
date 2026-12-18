@@ -400,13 +400,13 @@ const mid=()=>Math.random().toString(36).slice(2,12);
    الصقي هون إعدادات مشروعك من Firebase (Project settings ← Your apps ← Web).
    إذا ضلّت فاضية، اللعبة بتستخدم سيرفرات MQTT العامة بدالها. */
 const FIREBASE_CONFIG={
-  apiKey:"",
-  authDomain:"",
-  databaseURL:"",
-  projectId:"",
-  storageBucket:"",
-  messagingSenderId:"",
-  appId:""
+  apiKey:"AIzaSyBNkIzKBs9xkTfu7-JUNcPC7Gd190ZB5mA",
+  authDomain:"whos-better-mariam.firebaseapp.com",
+  databaseURL:"https://whos-better-mariam-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId:"whos-better-mariam",
+  storageBucket:"whos-better-mariam.firebasestorage.app",
+  messagingSenderId:"447919519856",
+  appId:"1:447919519856:web:50b5d416c5b7f1d0b81cb5"
 };
 const USE_FB=!!(FIREBASE_CONFIG.apiKey&&FIREBASE_CONFIG.databaseURL);
 let fdb=null,fuid=null,roomRef=null;

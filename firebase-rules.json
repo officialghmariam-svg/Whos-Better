@@ -1,0 +1,38 @@
+{
+  "rules": {
+    "rooms": {
+      "$code": {
+        ".read": "auth != null",
+        ".write": "auth != null && data.child('meta/host').val() === auth.uid && !newData.exists()",
+        "meta": {
+          ".write": "auth != null && (!data.exists() || data.child('host').val() === auth.uid)",
+          ".validate": "newData.child('host').val() === auth.uid"
+        },
+        "state": {
+          ".write": "auth != null && root.child('rooms').child($code).child('meta/host').val() === auth.uid",
+          ".validate": "newData.child('json').isString() && newData.child('json').val().length < 20000"
+        },
+        "players": {
+          "$uid": {
+            ".write": "auth != null && (auth.uid === $uid || root.child('rooms').child($code).child('meta/host').val() === auth.uid)",
+            ".validate": "newData.hasChild('name')",
+            "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 20" },
+            "team": { ".validate": "newData.val() === 0 || newData.val() === 1" },
+            "online": { ".validate": "newData.isBoolean()" },
+            "at": { ".validate": "newData.isNumber()" },
+            "$other": { ".validate": false }
+          }
+        },
+        "buzz": {
+          "$rid": {
+            "$uid": {
+              ".write": "auth != null && auth.uid === $uid && !data.exists()",
+              ".validate": "newData.val() === now"
+            }
+          }
+        },
+        "$other": { ".validate": false }
+      }
+    }
+  }
+}

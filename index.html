@@ -7,6 +7,9 @@
 <title>مين الأشطر؟ — لعبة العيلة</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet">
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <style>
@@ -354,6 +357,15 @@ function home(){
   <p class="muted">ما في نت عند الكل؟ المقدّم بيقدر يلعبها لحاله ع تلفون واحد ويضغط هو مين سبق.</p></div>`;
   document.getElementById('h').onclick=()=>{wake();hostInit()};
   document.getElementById('j').onclick=()=>joinScreen('');
+  if(!USE_FB)return;
+  const fresh=x=>x&&Date.now()-x.at<12*3600e3;
+  const h=LS.get('mf-host',null),pl=LS.get('mf-player',null);
+  let extra='';
+  if(fresh(h))extra+=`<button class="btn ta" id="rh">↩ ارجع لغرفتك (كود ${esc(h.code)})</button>`;
+  if(fresh(pl))extra+=`<button class="btn tb" id="rp">↩ ارجع للعبة (كود ${esc(pl.code)}) باسم ${esc(pl.name)}</button>`;
+  if(extra){app.querySelector('.sub').insertAdjacentHTML('afterend',extra);
+    const rh=document.getElementById('rh');if(rh)rh.onclick=()=>{wake();hostResume(h)};
+    const rp=document.getElementById('rp');if(rp)rp.onclick=()=>{P.name=pl.name;P.code=pl.code;wake();connect()};}
 }
 
 /* ================= المقدّم ================= */
@@ -383,15 +395,72 @@ function Net(onMsg,onStatus){
 }
 const topic=c=>PREFIX+c;
 const mid=()=>Math.random().toString(36).slice(2,12);
+
+/* ================= Firebase =================
+   الصقي هون إعدادات مشروعك من Firebase (Project settings ← Your apps ← Web).
+   إذا ضلّت فاضية، اللعبة بتستخدم سيرفرات MQTT العامة بدالها. */
+const FIREBASE_CONFIG={
+  apiKey:"",
+  authDomain:"",
+  databaseURL:"",
+  projectId:"",
+  storageBucket:"",
+  messagingSenderId:"",
+  appId:""
+};
+const USE_FB=!!(FIREBASE_CONFIG.apiKey&&FIREBASE_CONFIG.databaseURL);
+let fdb=null,fuid=null,roomRef=null;
+const TS=()=>firebase.database.ServerValue.TIMESTAMP;
+async function fbInit(){
+  if(fdb)return;
+  if(typeof firebase==='undefined')throw new Error('nolib');
+  if(!firebase.apps.length)firebase.initializeApp(FIREBASE_CONFIG);
+  const r=await firebase.auth().signInAnonymously(); // نفس التلفون بياخد نفس الهوية حتى لو سكّر الصفحة
+  fuid=r.user.uid;fdb=firebase.database();
+}
+async function startFb(resumeCode){
+  try{await fbInit()}catch(e){netErr='ما قدرنا نتصل بـ Firebase. تأكدوا من النت وحدّثوا الصفحة.';return refreshView()}
+  code=null;
+  for(let i=0;i<8&&!code;i++){
+    const c=resumeCode||String(Math.floor(1000+Math.random()*9000));resumeCode=null;
+    try{await fdb.ref('rooms/'+c+'/meta').set({host:fuid,at:TS()});code=c}catch(e){}
+  }
+  if(!code){netErr='ما قدرنا نفتح غرفة. تأكدوا إن قواعد Firebase منشورة.';return refreshView()}
+  roomRef=fdb.ref('rooms/'+code);
+  fdb.ref('.info/connected').on('value',sn=>{netOk=!!sn.val();if(netOk)broadcast();refreshView()});
+  roomRef.child('players').on('value',sn=>{
+    const v=sn.val()||{},np={};
+    for(const k in v){const x=v[k]||{};np[k]={name:clean(x.name)||'لاعب',team:(x.team===0||x.team===1)?x.team:null,online:x.online!==false}}
+    S.players=np;refresh();
+  });
+  let bt=null;
+  roomRef.child('buzz').on('value',sn=>{
+    if(S.phase!=='buzz'||S.buzz)return;
+    const cur=(sn.val()||{})[S.rid];if(!cur)return;
+    clearTimeout(bt);bt=setTimeout(()=>{ // نستنى شوي ونختار أسرع واحد حسب وقت السيرفر
+      if(S.phase!=='buzz'||S.buzz)return;
+      let best=null;for(const u in cur){const p=S.players[u];if(!p||p.team==null)continue;if(!best||cur[u]<best.t)best={u,t:cur[u],p}}
+      if(best){S.buzz={team:best.p.team,name:best.p.name};ev('buzz');done()}
+    },300);
+  });
+}
+function refreshView(){if(S.phase==='lobby')updLobby();else renderHost()}
 const mult=()=>!S.multi?1:S.round===S.rounds?3:S.round>=S.rounds-2?2:1;
 function ev(type,extra){S.ev=Object.assign({id:++evN,type},extra||{})}
 
+function hostResume(h){
+  Object.assign(S,h.S);S.players={};evN=h.evN||0;
+  if(S.phase==='intro'){S.phase='buzz'}
+  code=h.code;startNet(h.code);renderHost();
+}
 function hostInit(){
+  LS.set('mf-host',null);
   const saved=LS.get('mynashtar-setup',null);
   if(saved){S.teams[0].name=saved.t0||S.teams[0].name;S.teams[1].name=saved.t1||S.teams[1].name;S.rounds=saved.r||6;S.multi=saved.m!==false;if(Array.isArray(saved.c)&&saved.c.length)S.cats=saved.c.filter(i=>i<CATS.length)}
   startNet();renderHost();
 }
-function startNet(){
+function startNet(resumeCode){
+  if(USE_FB)return startFb(resumeCode);
   code=String(Math.floor(1000+Math.random()*9000));
   net=Net((t,d)=>onMsg(d),()=>{const was=netOk;netOk=net.ok();if(netOk&&!was)broadcast();if(S.phase==='lobby')updLobby();else renderHost()});
   if(!net){netErr='الربط ما اشتغل (في نت؟). بتقدروا تلعبوا ع تلفون واحد.';return}
@@ -402,13 +471,19 @@ function startNet(){
     if(ch)refresh();else broadcast()},6000);
 }
 function pub(){
-  const pl=[[],[]];Object.values(S.players).forEach(p=>{if(p.team===0||p.team===1)pl[p.team].push(p.name)});
+  const pl=[[],[]];Object.values(S.players).forEach(p=>{if(p.team===0||p.team===1)pl[p.team].push(p.name+(p.online===false?' 💤':''))});
   return {t:'state',hid:HID,ts:Date.now(),phase:S.phase,teams:S.teams,round:S.round,rounds:S.rounds,mult:mult(),strikes:S.strikes,control:S.control,bank:S.bank,buzz:S.buzz,rid:S.rid,ev:S.ev,award:S.award,pl,
     q:S.q?{q:qHidden()?null:S.q.q,cat:S.q.cat,a:S.q.a.map((x,i)=>S.rev[i]?{t:x.t,p:x.p}:null)}:null};
 }
 const qHidden=()=>S.phase==='intro'||(S.phase==='buzz'&&!S.buzz);
-function broadcast(){if(!net||!netOk)return;const p=pub();p.seq=++seq;net.pub(topic(code)+'/state',p,true)}
-const playerCount=()=>Object.keys(S.players).length;
+function broadcast(){
+  if(USE_FB){
+    if(!roomRef)return;const p=pub();p.seq=++seq;
+    roomRef.child('state').set({json:JSON.stringify(p)}).catch(()=>{});
+    const keep=Object.assign({},S);delete keep.players;
+    LS.set('mf-host',{code,at:Date.now(),evN,S:keep});return}
+  if(!net||!netOk)return;const p=pub();p.seq=++seq;net.pub(topic(code)+'/state',p,true)}
+const playerCount=()=>Object.values(S.players).filter(p=>p.online!==false).length;
 function refresh(){if(S.phase==='lobby')updLobby();else renderHost();broadcast()}
 function onMsg(d){
   const id=clean(d.pid,24);if(!id)return;
@@ -443,7 +518,7 @@ function renderLobby(){
   document.getElementById('rounds').onchange=e=>S.rounds=+e.target.value;
   document.getElementById('multi').onchange=e=>S.multi=e.target.value==='1';
   document.getElementById('start').onclick=startGame;
-  document.getElementById('back').onclick=()=>{if(confirm('أكيد؟ الغرفة رح تتسكّر.')){try{net&&net.pub(topic(code)+'/state','',true)}catch(e){}location.href=location.pathname}};
+  document.getElementById('back').onclick=()=>{if(confirm('أكيد؟ الغرفة رح تتسكّر.')){try{if(roomRef)roomRef.remove();else net&&net.pub(topic(code)+'/state','',true)}catch(e){}LS.set('mf-host',null);setTimeout(()=>location.href=location.pathname,400)}};
   drawCats();updLobby();
 }
 function joinUrl(){return location.origin+location.pathname+'?join='+code}
@@ -569,13 +644,40 @@ function joinScreen(c){
     const nm=clean(document.getElementById('nm').value),cd=document.getElementById('cd').value.replace(/\D/g,'');
     if(!nm)return document.getElementById('err').textContent='اكتب اسمك';
     if(cd.length!==4)return document.getElementById('err').textContent='الكود 4 أرقام';
-    if(typeof mqtt==='undefined')return document.getElementById('err').textContent='الربط مش شغال، تأكد إنه في نت وحدّث الصفحة.';
+    if(typeof (USE_FB?window.firebase:window.mqtt)==='undefined')return document.getElementById('err').textContent='الربط مش شغال، تأكد إنه في نت وحدّث الصفحة.';
     P.name=nm;P.code=cd;LS.set('mynashtar-name',nm);wake();connect();
   };
 }
-function up(d){if(P.net)P.net.pub(topic(P.code)+'/up',Object.assign({pid:P.pid,mid:mid()},d))}
+function up(d){
+  if(USE_FB){if(!P.me)return;
+    if(d.t==='team')P.me.update({team:d.team}).catch(()=>{});
+    if(d.t==='buzz')P.room.child('buzz/'+d.rid+'/'+fuid).set(TS()).catch(()=>{});
+    return}
+  if(P.net)P.net.pub(topic(P.code)+'/up',Object.assign({pid:P.pid,mid:mid()},d))}
 function hello(){up({t:'hello',name:P.name,team:P.team})}
+async function connectFb(){
+  P.status='عم نتصل...';P.st=null;renderPlayer();
+  try{await fbInit()}catch(e){P.status='ما قدرنا نتصل. تأكد من النت وحدّث الصفحة.';return renderPlayer()}
+  P.room=fdb.ref('rooms/'+P.code);
+  let meta;try{meta=await P.room.child('meta').once('value')}catch(e){}
+  if(!meta||!meta.exists()){P.status='ما لقينا غرفة بهالكود. تأكد من الكود وإن المقدّم فاتح الصفحة.';return renderPlayer()}
+  P.me=P.room.child('players/'+fuid);
+  try{const old=(await P.me.once('value')).val();if(old&&(old.team===0||old.team===1))P.team=old.team}catch(e){}
+  LS.set('mf-player',{code:P.code,name:P.name,at:Date.now()});
+  fdb.ref('.info/connected').on('value',sn=>{
+    if(sn.val()){P.me.onDisconnect().update({online:false});
+      const d={name:P.name,online:true,at:TS()};if(P.team===0||P.team===1)d.team=P.team;
+      P.me.update(d).catch(()=>{});P.status=''}
+    else if(P.st)P.status='انقطع النت، عم نرجع...';
+    renderPlayer()});
+  P.room.child('state').on('value',sn=>{
+    const v=sn.val();
+    if(!v||!v.json){if(!sn.exists()&&P.st){P.status='المقدّم سكّر الغرفة.';renderPlayer()}return}
+    try{P.st=JSON.parse(v.json)}catch(e){return}
+    renderPlayer()});
+}
 function connect(){
+  if(USE_FB)return connectFb();
   P.status='عم نتصل...';renderPlayer();
   P.net=Net((t,d)=>{
     if(d.t!=='state')return;
@@ -626,7 +728,9 @@ function renderPlayer(){
 
 /* ================= تشغيل ================= */
 const jq=new URLSearchParams(location.search).get('join');
-if(jq)joinScreen(jq.replace(/\D/g,'').slice(0,4));else home();
+if(jq){const c=jq.replace(/\D/g,'').slice(0,4),pl=LS.get('mf-player',null);
+  if(USE_FB&&pl&&pl.code===c&&Date.now()-pl.at<12*3600e3){P.name=pl.name;P.code=c;connect()}else joinScreen(c)}
+else home();
 </script>
 </body>
 </html>

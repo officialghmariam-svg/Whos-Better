@@ -425,9 +425,13 @@ function snd(type){
     }}catch(e){}
 }
 let winAudio=null;
+addEventListener('pointerdown',function unlockWin(){ // تجهيز الأغنية بأول ضغطة عشان الآيفون يسمح يشغلها بعدين
+  removeEventListener('pointerdown',unlockWin);
+  try{winAudio=new Audio('mabrouk.mp3');winAudio.preload='auto';winAudio.muted=true;winAudio.play().then(()=>{winAudio.pause();winAudio.currentTime=0;winAudio.muted=false}).catch(()=>{winAudio.muted=false})}catch(e){}
+},{passive:true});
 function playWin(){ // مقطع "مبروك" — بيشتغل إذا في ملف mabrouk.mp3 بالريبو، وإلا لحن احتفال
   if(muted)return;
-  try{winAudio=new Audio('mabrouk.mp3');winAudio.volume=1;
+  try{winAudio=winAudio||new Audio('mabrouk.mp3');winAudio.muted=false;winAudio.currentTime=0;winAudio.volume=1;
     winAudio.play().then(()=>setTimeout(()=>{try{winAudio.pause()}catch(e){}},10000)).catch(()=>snd('fanfare'));
     winAudio.onerror=()=>snd('fanfare');
   }catch(e){snd('fanfare')}

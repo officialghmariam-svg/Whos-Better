@@ -785,6 +785,7 @@ function playEv(ev){
   if(ev.type==='intro'){showIntro(ev);snd('intro');curtainEnd=Date.now()+3600}
   else if(ev.type==='strike'){bigX(ev.n);snd('strike')}
   else if(['open','reveal','steal','pp','award'].includes(ev.type))snd(ev.type);
+  else if(ev.type==='shuffle')snd('pp');
 }
 
 /* ---------- Firebase ---------- */
@@ -923,6 +924,14 @@ function kick(uid){
   if(roomRef){roomRef.child('kicked/'+uid).set(true).then(()=>roomRef.child('players/'+uid).remove()).catch(()=>{})}
   delete S.players[uid];refresh();
 }
+function shuffleTeams(){ // بيوزع اللاعبين المتصلين ع الفريقين عشوائيًا وبالتساوي
+  const ids=Object.keys(S.players).filter(u=>S.players[u].online!==false);
+  if(ids.length<2){alert('لازم يكون في لاعبين اتنين ع الأقل');return}
+  for(let i=ids.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[ids[i],ids[j]]=[ids[j],ids[i]]}
+  const first=Math.random()<.5?0:1;
+  ids.forEach((u,i)=>{const t=(i+first)%2;S.players[u].team=t;if(roomRef)roomRef.child('players/'+u).update({team:t}).catch(()=>{})});
+  ev('shuffle');snd('pp');refresh();
+}
 function saveSetup(){LS.set('mynashtar-setup',{t0:S.teams[0].name,t1:S.teams[1].name,r:S.rounds,m:S.multi,at:S.ansTime,c:S.cats})}
 
 function renderLobby(){
@@ -935,7 +944,8 @@ function renderLobby(){
   <label>مضاعفة النقاط بالآخر (×2 ×2 ×3)</label><select id="multi"><option value="1" ${S.multi?'selected':''}>أيوه</option><option value="0" ${!S.multi?'selected':''}>لا</option></select></div>
   <div class="card"><div class="topbar"><b>التصنيفات</b><button class="link" id="all">الكل / ولا شي</button></div><div class="chips" id="cats"></div>
   <p class="muted" id="qcount"></p></div>
-  <div class="card"><b>اللاعبين</b> <span class="muted">(اضغط ع اسم لتطرده)</span><div class="plist" id="pl"></div><p class="muted" id="wt"></p></div>
+  <div class="card"><b>اللاعبين</b> <span class="muted">(اضغط ع اسم لتطرده)</span><div class="plist" id="pl"></div><p class="muted" id="wt"></p>
+  <button class="btn sec" id="shuf">🔀 لخبط الفرق</button></div>
   <button class="btn" id="start">▶ ابدأ اللعبة</button>`;
   const cats=document.getElementById('cats');
   const drawCats=()=>{cats.innerHTML=CATS.map((c,i)=>`<button class="chip ${S.cats.includes(i)?'on':''}" data-i="${i}">${c.emoji} ${esc(c.name)}</button>`).join('');
@@ -949,6 +959,7 @@ function renderLobby(){
   document.getElementById('atime').onchange=e=>S.ansTime=+e.target.value;
   document.getElementById('multi').onchange=e=>S.multi=e.target.value==='1';
   document.getElementById('start').onclick=startGame;
+  document.getElementById('shuf').onclick=shuffleTeams;
   document.getElementById('pl').onclick=e=>{const b=e.target.closest('[data-u]');if(b)kick(b.dataset.u)};
   document.getElementById('back').onclick=()=>{if(confirm('أكيد؟ الغرفة رح تتسكّر.')){try{roomRef&&roomRef.remove()}catch(e){}LS.set('mf-host',null);setTimeout(()=>location.href=location.pathname,400)}};
   drawCats();updLobby();
@@ -1184,6 +1195,9 @@ async function connect(){
   try{const old=(await P.me.once('value')).val();if(old&&(old.team===0||old.team===1))P.team=old.team}catch(e){}
   LS.set('mf-player',{code:P.code,name:P.name,at:Date.now()});
   P.room.child('kicked/'+fuid).on('value',sn=>{if(sn.val())showKicked()});
+  P.me.child('team').on('value',sn=>{const t=sn.val();
+    if((t===0||t===1)&&t!==P.team){const moved=P.team!=null;P.team=t;P.choosing=false;
+      if(moved){P.flash=Date.now()+3500;setTimeout(renderPlayer,3600)}renderPlayer()}});
   fdb.ref('.info/connected').on('value',sn=>{
     if(P.kicked)return;
     if(sn.val()){P.me.onDisconnect().update({online:false});
@@ -1230,7 +1244,8 @@ function renderPlayer(){
     app.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{P.choosing=false;pickTeam(+b.dataset.t)});return}
   const mine=st.teams[P.team].name,TT=i=>esc(st.teams[i].name);
   if(st.phase==='lobby'){
-    app.innerHTML=top+warn+`<h1 style="font-size:26px">جاهز يا ${esc(P.name)}!</h1><p class="sub">إنت بفريق <span style="color:var(--${TEAMCLS[P.team]})">${esc(mine)}</span><br>استنى الحَكَم يبدأ اللعبة ⏳</p>
+    const fl=P.flash&&Date.now()<P.flash?`<div class="turn ${TEAMCLS[P.team]}" style="animation:zoomIn .5s both">🔀 الحَكَم لخبط الفرق! إنت هلأ بفريق ${esc(mine)}</div>`:'';
+    app.innerHTML=top+warn+fl+`<h1 style="font-size:26px">جاهز يا ${esc(P.name)}!</h1><p class="sub">إنت بفريق <span style="color:var(--${TEAMCLS[P.team]})">${esc(mine)}</span><br>استنى الحَكَم يبدأ اللعبة ⏳</p>
     <div class="card"><div class="plist">${[0,1].map(i=>`<div><h4 style="color:var(--${TEAMCLS[i]})">${TT(i)}</h4>${st.pl[i].map(n=>`<span class="pill">${esc(n)}</span>`).join('')}</div>`).join('')}</div></div>
     ${st.cats&&st.cats.length?`<div class="card"><b>📚 التصنيفات (${st.cats.length})</b><div class="chips" style="margin-top:8px">${st.cats.map(c=>`<span class="chip on">${esc(c)}</span>`).join('')}</div></div>`:''}
     <button class="btn sec" id="ch">غيّر الفريق</button>`;

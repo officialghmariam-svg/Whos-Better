@@ -774,7 +774,6 @@ function playWin(){ // مقطع "مبروك" 10 ثواني، وإذا ما زب�
     if(pr&&pr.then)pr.then(()=>{clearTimeout(playWin.t);playWin.t=setTimeout(()=>{try{a.pause()}catch(e){}},10000)}).catch(()=>{if(!viaBuf())snd('fanfare')});
   }catch(e){if(!viaBuf())snd('fanfare')}
 }
-function sayGG(){if(muted)return;try{const u=new SpeechSynthesisUtterance('G G! Good luck next time');u.lang='en-US';u.rate=.95;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
 function bigX(n){fx.innerHTML='<div class="big-x"><span>'+'✖'.repeat(Math.max(1,Math.min(3,n||1)))+'</span></div>';setTimeout(()=>{if(fx.querySelector('.big-x'))fx.innerHTML=''},950)}
 function confetti(){const cols=['#ffc83d','#36c5ff','#ff6bd6','#2ecc71','#ff4d5e'];for(let i=0;i<90;i++){const d=document.createElement('div');d.className='conf';d.style.left=Math.random()*100+'vw';d.style.background=cols[i%5];d.style.animationDuration=(2+Math.random()*2)+'s';d.style.animationDelay=Math.random()*1.5+'s';document.body.appendChild(d);setTimeout(()=>d.remove(),6000)}}
 async function wake(){try{if(navigator.wakeLock)await navigator.wakeLock.request('screen')}catch(e){}}
@@ -1242,7 +1241,7 @@ function renderPlayer(){
   else if(st.ev&&st.ev.id!==P.seen){P.seen=st.ev.id;const e=st.ev;
     if(e.type==='buzz'){const me=st.buzz&&st.buzz.uid===fuid,dd=st.duel||[],inD=!dd[P.team]||dd[P.team].uid===fuid;
       if(inD){P.lbl={rid:st.rid,me,until:Date.now()+2500};setTimeout(renderPlayer,2600)}snd(me?'first':inD?'late':'buzz')}
-    else if(e.type==='win'){if(e.w===-1)snd('award');else if(e.w===P.team){playWin();confetti()}else sayGG()}
+    else if(e.type==='win'){if(e.w===-1)snd('award');else if(e.w===P.team){playWin();confetti()}}
     else playEv(e)}
   const warn=P.status?`<p class="status" style="color:var(--gold)">${esc(P.status)}</p>`:'';
   const top=`<div class="top"><button class="menu-btn" id="menu">☰</button>${st.phase!=='lobby'?rinfo(st):''}<span class="muted">${esc(P.name)}</span></div>`;

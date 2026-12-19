@@ -16,11 +16,21 @@
           "$uid": {
             ".write": "auth != null && ((auth.uid === $uid && !root.child('rooms').child($code).child('kicked').child($uid).exists()) || root.child('rooms').child($code).child('meta/host').val() === auth.uid)",
             ".validate": "newData.hasChild('name')",
-            "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 20" },
-            "team": { ".validate": "newData.val() === 0 || newData.val() === 1" },
-            "online": { ".validate": "newData.isBoolean()" },
-            "at": { ".validate": "newData.isNumber()" },
-            "$other": { ".validate": false }
+            "name": {
+              ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 20"
+            },
+            "team": {
+              ".validate": "newData.val() === 0 || newData.val() === 1"
+            },
+            "online": {
+              ".validate": "newData.isBoolean()"
+            },
+            "at": {
+              ".validate": "newData.isNumber()"
+            },
+            "$other": {
+              ".validate": false
+            }
           }
         },
         "kicked": {
@@ -33,7 +43,7 @@
           "$rid": {
             "$uid": {
               ".write": "auth != null && auth.uid === $uid && !data.exists()",
-              ".validate": "newData.val() === now"
+              ".validate": "newData.val() === now || (newData.child('at').val() === now && newData.child('rt').isNumber() && newData.child('rt').val() >= 0 && newData.child('rt').val() < 120000)"
             }
           }
         },
@@ -45,7 +55,9 @@
             }
           }
         },
-        "$other": { ".validate": false }
+        "$other": {
+          ".validate": false
+        }
       }
     }
   }

@@ -1219,7 +1219,9 @@ function showKicked(){
 }
 function pickTeam(t){P.team=t;P.me&&P.me.update({team:t}).catch(()=>{});renderPlayer()}
 function playerMenu(){
-  openMenu(`<h3>☰</h3>${P.team!=null?`<p>إنت بفريق <b style="color:var(--${TEAMCLS[P.team]})">${esc(P.st.teams[P.team].name)}</b></p>`:''}${muteBtn()}<button class="btn red" id="lv">🚪 اطلع من اللعبة</button>`,m=>{
+  const st=P.st,pl=(st&&st.pl)||[[],[]];
+  const list=(i,title)=>`<h3 style="margin-top:12px;color:var(--${TEAMCLS[i]})">${title} — ${esc(st.teams[i].name)} (${pl[i].length})</h3>${pl[i].map(n=>`<span class="pill">${esc(n)}${n===P.name?' (إنت)':''}</span>`).join('')||'<span class="muted">ما في حدا</span>'}`;
+  openMenu(`<h3>☰</h3>${P.team!=null&&st?list(P.team,'🤝 معي')+list(1-P.team,'⚔️ ضدي'):''}<div style="height:10px"></div>${muteBtn()}<button class="btn red" id="lv">🚪 اطلع من اللعبة</button>`,m=>{
     bindMute(m);m.querySelector('#lv').onclick=()=>{if(confirm('تطلع من اللعبة؟')){try{P.me.update({online:false})}catch(e){}LS.set('mf-player',null);location.href=location.pathname}};
   });
 }

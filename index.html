@@ -904,7 +904,7 @@ function refreshView(){if(S.phase==='lobby')updLobby();else renderHost()}
 function pub(){
   const pl=[[],[]];Object.values(S.players).forEach(p=>{if(p.team===0||p.team===1)pl[p.team].push(p.name+(p.online===false?' 💤':''))});
   return {phase:S.phase,teams:S.teams,round:S.round,rounds:S.rounds,mult:mult(),strikes:S.strikes,control:S.control,bank:S.bank,
-    buzz:S.buzz,duel:S.duel||null,face:S.face?{cur:S.face.cur}:null,ppTeam:S.ppTeam,rid:S.rid,ev:S.ev,award:S.award,pl,ansTime:S.ansTime,
+    buzz:S.buzz,duel:S.duel||null,cats:S.phase==='lobby'?S.cats.map(i=>CATS[i].emoji+' '+CATS[i].name):null,face:S.face?{cur:S.face.cur}:null,ppTeam:S.ppTeam,rid:S.rid,ev:S.ev,award:S.award,pl,ansTime:S.ansTime,
     left:S.paused?S.paused:(S.deadline?Math.max(0,S.deadline-Date.now()):0),paused:!!S.paused,
     q:S.q?{q:qHidden()?null:S.q.q,cat:S.q.cat,a:S.q.a.map((x,i)=>S.rev[i]?{t:x.t,p:x.p}:null)}:null};
 }
@@ -941,8 +941,8 @@ function renderLobby(){
   const drawCats=()=>{cats.innerHTML=CATS.map((c,i)=>`<button class="chip ${S.cats.includes(i)?'on':''}" data-i="${i}">${c.emoji} ${esc(c.name)}</button>`).join('');
     document.getElementById('qcount').textContent=S.cats.reduce((s,i)=>s+CATS[i].qs.length,0)+' سؤال مختار';
     document.getElementById('start').disabled=!S.cats.length};
-  cats.onclick=e=>{const b=e.target.closest('.chip');if(!b)return;const i=+b.dataset.i;S.cats=S.cats.includes(i)?S.cats.filter(x=>x!==i):[...S.cats,i];drawCats()};
-  document.getElementById('all').onclick=()=>{S.cats=S.cats.length===CATS.length?[]:CATS.map((_,i)=>i);drawCats()};
+  cats.onclick=e=>{const b=e.target.closest('.chip');if(!b)return;const i=+b.dataset.i;S.cats=S.cats.includes(i)?S.cats.filter(x=>x!==i):[...S.cats,i];drawCats();broadcast()};
+  document.getElementById('all').onclick=()=>{S.cats=S.cats.length===CATS.length?[]:CATS.map((_,i)=>i);drawCats();broadcast()};
   const tn=i=>e=>{S.teams[i].name=clean(e.target.value)||(i?'الفريق التاني':'الفريق الأول');clearTimeout(tn.t);tn.t=setTimeout(()=>{updLobby();broadcast()},300)};
   document.getElementById('t0').oninput=tn(0);document.getElementById('t1').oninput=tn(1);
   document.getElementById('rounds').onchange=e=>S.rounds=+e.target.value;
@@ -1232,6 +1232,7 @@ function renderPlayer(){
   if(st.phase==='lobby'){
     app.innerHTML=top+warn+`<h1 style="font-size:26px">جاهز يا ${esc(P.name)}!</h1><p class="sub">إنت بفريق <span style="color:var(--${TEAMCLS[P.team]})">${esc(mine)}</span><br>استنى الحَكَم يبدأ اللعبة ⏳</p>
     <div class="card"><div class="plist">${[0,1].map(i=>`<div><h4 style="color:var(--${TEAMCLS[i]})">${TT(i)}</h4>${st.pl[i].map(n=>`<span class="pill">${esc(n)}</span>`).join('')}</div>`).join('')}</div></div>
+    ${st.cats&&st.cats.length?`<div class="card"><b>📚 التصنيفات (${st.cats.length})</b><div class="chips" style="margin-top:8px">${st.cats.map(c=>`<span class="chip on">${esc(c)}</span>`).join('')}</div></div>`:''}
     <button class="btn sec" id="ch">غيّر الفريق</button>`;
     bindTop();document.getElementById('ch').onclick=()=>{P.choosing=true;renderPlayer()};return}
   if(st.phase==='over'){

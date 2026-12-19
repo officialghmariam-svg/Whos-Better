@@ -755,17 +755,24 @@ function snd(type){
       case 'fanfare':[[523,0],[659,.15],[784,.3],[1046,.45],[784,.65],[1046,.8]].forEach(([f,x])=>tone(f,t+x,.35,'square',.13));break;
     }}catch(e){}
 }
-let winAudio=null;
-addEventListener('pointerdown',function unlockWin(){ // تجهيز الأغنية بأول ضغطة عشان الآيفون يسمح يشغلها بعدين
-  removeEventListener('pointerdown',unlockWin);
-  try{winAudio=new Audio('mabrouk.mp3');winAudio.preload='auto';winAudio.muted=true;winAudio.play().then(()=>{winAudio.pause();winAudio.currentTime=0;winAudio.muted=false}).catch(()=>{winAudio.muted=false})}catch(e){}
-},{passive:true});
-function playWin(){ // مقطع "مبروك" — بيشتغل إذا في ملف mabrouk.mp3 بالريبو، وإلا لحن احتفال
+let winAudio=null,winBuf=null,winUnlocked=false;
+function prepWin(){if(!winAudio){winAudio=new Audio('mabrouk.mp3');winAudio.preload='auto'}}
+function unlockWin(){ // بأول لمسة: نفتح صلاحية تشغيل الأغنية (الآيفون والأندرويد بيطلبوا لمسة)
+  prepWin();
+  try{ac();if(!winBuf)fetch('mabrouk.mp3').then(r=>r.arrayBuffer()).then(b=>actx.decodeAudioData(b)).then(x=>{winBuf=x}).catch(()=>{})}catch(e){}
+  if(winUnlocked)return;
+  try{const a=winAudio;a.muted=false;a.volume=1;const pr=a.play();
+    if(pr&&pr.then)pr.then(()=>{a.pause();a.currentTime=0;winUnlocked=true;removeEventListener('pointerdown',unlockWin);removeEventListener('touchend',unlockWin)}).catch(()=>{})}catch(e){}
+}
+addEventListener('pointerdown',unlockWin,{passive:true});addEventListener('touchend',unlockWin,{passive:true});
+function playWin(){ // مقطع "مبروك" 10 ثواني، وإذا ما زبط: نفس المقطع عبر WebAudio، وإلا لحن احتفال
   if(muted)return;
-  try{winAudio=winAudio||new Audio('mabrouk.mp3');winAudio.muted=false;winAudio.currentTime=0;winAudio.volume=1;
-    winAudio.play().then(()=>setTimeout(()=>{try{winAudio.pause()}catch(e){}},10000)).catch(()=>snd('fanfare'));
-    winAudio.onerror=()=>snd('fanfare');
-  }catch(e){snd('fanfare')}
+  const viaBuf=()=>{if(!winBuf)return false;try{ac();const src=actx.createBufferSource(),g=actx.createGain();g.gain.value=1;src.buffer=winBuf;src.connect(g).connect(actx.destination);src.start();src.stop(actx.currentTime+10);return true}catch(e){return false}};
+  prepWin();
+  try{const a=winAudio;a.currentTime=0;a.muted=false;a.volume=1;
+    const pr=a.play();
+    if(pr&&pr.then)pr.then(()=>{clearTimeout(playWin.t);playWin.t=setTimeout(()=>{try{a.pause()}catch(e){}},10000)}).catch(()=>{if(!viaBuf())snd('fanfare')});
+  }catch(e){if(!viaBuf())snd('fanfare')}
 }
 function sayGG(){if(muted)return;try{const u=new SpeechSynthesisUtterance('G G! Good luck next time');u.lang='en-US';u.rate=.95;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
 function bigX(n){fx.innerHTML='<div class="big-x"><span>'+'✖'.repeat(Math.max(1,Math.min(3,n||1)))+'</span></div>';setTimeout(()=>{if(fx.querySelector('.big-x'))fx.innerHTML=''},950)}

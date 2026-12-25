@@ -1307,6 +1307,9 @@ async function startNet(resumeCode){
   if(!code){netErr='ما قدرنا نفتح غرفة ('+esc(err)+')';return refreshView()}
   roomRef=fdb.ref('rooms/'+code);
   fdb.ref('.info/connected').on('value',sn=>{netOk=!!sn.val();if(netOk)broadcast();refreshView()});
+  roomRef.child('req').on('value',sn=>{const v=sn.val()||{};
+    for(const u in v){const r=v[u]||{};if(r.deny||reqShown[u])continue;reqShown[u]=1;askRejoin(u,clean(r.name)||'لاعب')}
+    for(const u in reqShown)if(!v[u]||v[u].deny){delete reqShown[u];const m=document.getElementById('rq-'+u);if(m)m.remove()}});
   roomRef.child('players').on('value',sn=>{
     const v=sn.val()||{},np={};
     for(const k in v){const x=v[k]||{};np[k]={name:clean(x.name)||'لاعب',team:(x.team===0||x.team===1)?x.team:null,online:x.online!==false}}
@@ -1354,6 +1357,18 @@ function broadcast(){
 const playerCount=()=>Object.values(S.players).filter(p=>p.online!==false).length;
 function refresh(){broadcast();refreshView()}
 function done(){broadcast();renderHost()} // نبعت أول، بعدين نرسم: أسرع عند اللاعبين
+const reqShown={};
+function askRejoin(u,name){
+  snd('buzz');
+  const m=openMenu(`<div style="text-align:center"><div style="font-size:46px">🙋</div><h3>${esc(name)} رجع!</h3><p class="sub">كنت طاردُه من اللعبة. بتسمحله يرجع يدخل؟</p></div>
+    <button class="btn" id="ok">✅ اسمحله</button><button class="btn red" id="no">❌ لا</button>`,mm=>{
+    mm.id='rq-'+u;
+    mm.querySelector('#ok').onclick=()=>{roomRef.child('kicked/'+u).remove().then(()=>roomRef.child('req/'+u).remove()).catch(()=>{});delete reqShown[u];mm.remove()};
+    mm.querySelector('#no').onclick=()=>{roomRef.child('req/'+u).set({name,deny:true,at:TS()}).catch(()=>{});mm.remove()};
+  });
+  m.onclick=null; // ما يتسكّر بالغلط، لازم يختار
+  const c=m.querySelector('[data-close]');if(c)c.remove();
+}
 function kick(uid){
   const p=S.players[uid];if(!p)return;
   if(!confirm('تطرد '+p.name+' من اللعبة؟'))return;
@@ -1626,7 +1641,7 @@ async function connect(){
   P.room=fdb.ref('rooms/'+P.code);
   let meta,kicked;try{meta=await P.room.child('meta').once('value');kicked=await P.room.child('kicked/'+fuid).once('value')}catch(e){}
   if(!meta||!meta.exists()){P.status='ما لقينا غرفة بهالكود. تأكد من الكود وإن الحَكَم فاتح الصفحة.';return renderPlayer()}
-  if(kicked&&kicked.val()){return showKicked()}
+  if(kicked&&kicked.val()){return showKicked(true)}
   P.me=P.room.child('players/'+fuid);
   try{const old=(await P.me.once('value')).val();if(old&&(old.team===0||old.team===1))P.team=old.team}catch(e){}
   LS.set('mf-player',{code:P.code,name:P.name,at:Date.now()});
@@ -1647,11 +1662,25 @@ async function connect(){
     try{P.st=JSON.parse(v.json)}catch(e){return}
     renderPlayer()});
 }
-function showKicked(){
+function showKicked(auto){
   P.kicked=true;LS.set('mf-player',null);
   try{P.room.child('state').off();P.me&&P.me.onDisconnect().cancel()}catch(e){}
-  app.innerHTML=`<div class="endcard"><div class="big lose">👋</div><h2>الحَكَم طلّعك من اللعبة</h2><button class="btn sec" id="hm">رجوع للرئيسية</button></div>`;
-  document.getElementById('hm').onclick=()=>{location.href=location.pathname};
+  const rq=P.room.child('req/'+fuid);
+  const view=(st)=>{
+    app.innerHTML=`<div class="endcard"><div class="big lose">${st==='wait'?'⏳':'👋'}</div>
+    <h2>${st==='wait'?'استنى… بعتنا للحَكَم إنك بدك ترجع':st==='deny'?'الحَكَم ما سمحلك ترجع 😅':'الحَكَم طلّعك من اللعبة'}</h2>
+    ${st==='wait'?'<p class="sub">أول ما يسمحلك بتفوت لحالك</p>':`<button class="btn" id="ask">🙋 اطلب ترجع</button>`}
+    <button class="btn sec" id="hm">رجوع للرئيسية</button></div>`;
+    document.getElementById('hm').onclick=()=>{rq.remove().catch(()=>{});location.href=location.pathname};
+    const a=document.getElementById('ask');if(a)a.onclick=send;
+  };
+  const send=()=>{rq.set({name:P.name,at:TS()}).then(()=>view('wait')).catch(()=>{view('');const h=app.querySelector('h2');if(h)h.insertAdjacentHTML('afterend','<p class="status">ما قدرنا نبعت الطلب (لازم تحديث الـ rules)</p>')})};
+  if(!P.reqWatch){P.reqWatch=true;
+    rq.on('value',sn=>{const v=sn.val();if(v&&v.deny){view('deny');snd('late')}});
+    P.room.child('kicked/'+fuid).on('value',sn=>{if(!sn.val()&&P.kicked){P.kicked=false;P.reqWatch=false;rq.off();P.room.child('kicked/'+fuid).off();
+      snd('award');connect()}});
+  }
+  if(auto)send();else view('');
 }
 function pickTeam(t){P.team=t;P.me&&P.me.update({team:t}).catch(()=>{});renderPlayer()}
 function playerMenu(){

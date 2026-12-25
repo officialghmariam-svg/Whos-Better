@@ -1657,8 +1657,10 @@ function pickTeam(t){P.team=t;P.me&&P.me.update({team:t}).catch(()=>{});renderPl
 function playerMenu(){
   const st=P.st,pl=(st&&st.pl)||[[],[]];
   const list=(i,title)=>`<h3 style="margin-top:12px;color:var(--${TEAMCLS[i]})">${title} — ${esc(st.teams[i].name)} (${pl[i].length})</h3>${pl[i].map(n=>`<span class="pill">${esc(n)}${n===P.name?' (إنت)':''}</span>`).join('')||'<span class="muted">ما في حدا</span>'}`;
-  openMenu(`<h3>☰</h3>${P.team!=null&&st?list(P.team,'🤝 معي')+list(1-P.team,'⚔️ ضدي'):''}<div style="height:10px"></div>${muteBtn()}<button class="btn red" id="lv">🚪 اطلع من اللعبة</button>`,m=>{
-    bindMute(m);m.querySelector('#lv').onclick=()=>{if(confirm('تطلع من اللعبة؟')){try{P.me.update({online:false})}catch(e){}LS.set('mf-player',null);location.href=location.pathname}};
+  const d=(st&&st.duel)||[],busy=st&&P.team!=null&&['buzz','face','pp'].includes(st.phase)&&d[P.team]&&d[P.team].uid===fuid;
+  const sw=P.team!=null&&st?(busy?`<p class="muted">ما بتقدر تغيّر فريقك وإنت بالمواجهة هلأ</p>`:`<button class="btn sec" id="sw">🔁 انقل لفريق ${esc(st.teams[1-P.team].name)}</button>`):'';
+  openMenu(`<h3>☰</h3>${P.team!=null&&st?list(P.team,'🤝 معي')+list(1-P.team,'⚔️ ضدي'):''}<div style="height:10px"></div>${sw}${muteBtn()}<button class="btn red" id="lv">🚪 اطلع من اللعبة</button>`,m=>{
+    bindMute(m);const b=m.querySelector('#sw');if(b)b.onclick=()=>{if(st.phase!=='lobby'&&!confirm('تنقل لفريق '+st.teams[1-P.team].name+'؟'))return;m.remove();pickTeam(1-P.team)};m.querySelector('#lv').onclick=()=>{if(confirm('تطلع من اللعبة؟')){try{P.me.update({online:false})}catch(e){}LS.set('mf-player',null);location.href=location.pathname}};
   });
 }
 function renderPlayer(){
@@ -1686,8 +1688,8 @@ function renderPlayer(){
     app.innerHTML=top+warn+fl+`<h1 style="font-size:26px">جاهز يا ${esc(P.name)}!</h1><p class="sub">إنت بفريق <span style="color:var(--${TEAMCLS[P.team]})">${esc(mine)}</span><br>استنى الحَكَم يبدأ اللعبة ⏳</p>
     <div class="card"><div class="plist">${[0,1].map(i=>`<div><h4 style="color:var(--${TEAMCLS[i]})">${TT(i)}</h4>${st.pl[i].map(n=>`<span class="pill">${esc(n)}</span>`).join('')}</div>`).join('')}</div></div>
     ${st.cats&&st.cats.length?`<div class="card"><b>📚 التصنيفات (${st.cats.length})</b><div class="chips" style="margin-top:8px">${st.cats.map(c=>`<span class="chip on">${esc(c)}</span>`).join('')}</div></div>`:''}
-    <button class="btn sec" id="ch">غيّر الفريق</button>`;
-    bindTop();document.getElementById('ch').onclick=()=>{P.choosing=true;renderPlayer()};return}
+    <button class="btn sec" id="ch">🔁 انقل لفريق ${TT(1-P.team)}</button>`;
+    bindTop();document.getElementById('ch').onclick=()=>pickTeam(1-P.team);return}
   if(st.phase==='over'){
     const w=st.ev&&st.ev.type==='win'?st.ev.w:-1;
     app.innerHTML=top+(w===-1?`<div class="endcard"><div class="big win">🤝</div><h2>تعادل!</h2></div>`:
